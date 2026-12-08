@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Blockillion — One in a Blockillion</title>
+  <meta name="description" content="Blockillion: a 3D blocky daily trivia game. Name the rarest answers you can think of. The more obscure, the more points!">
+  <meta name="theme-color" content="#1b1b1b">
+  <meta property="og:title" content="Blockillion — can you find a One in a Blockillion answer?">
+  <meta property="og:description" content="Daily blocky trivia where the RAREST correct answer wins. 7 prompts, 3 hearts, infinite bragging rights.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%237d7d7d'/><rect x='3' y='3' width='4' height='4' fill='%234ef2e6'/><rect x='9' y='8' width='4' height='4' fill='%234ef2e6'/><rect x='5' y='11' width='3' height='3' fill='%231ab5ad'/></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="world"></canvas>
+  <div class="vignette"></div>
+  <canvas id="fx"></canvas>
+
+  <!-- Top bar -->
+  <header id="topbar">
+    <button class="lvl" id="lvlBtn" title="Your level">
+      <span class="lvl-num" id="lvlNum">1</span>
+      <span class="xpbar"><span class="xpfill" id="xpFill"></span></span>
+    </button>
+    <div class="pills">
+      <div class="pill" id="streakPill" title="Daily streak"><span class="flame">🔥</span><b id="streakNum">0</b></div>
+      <div class="pill" id="emeraldPill" title="Emeralds"><span class="gem"></span><b id="emeraldNum">0</b></div>
+      <button class="pill iconbtn" id="muteBtn" title="Sound">🔊</button>
+    </div>
+  </header>
+
+  <!-- MENU -->
+  <section id="menu" class="screen active">
+    <div class="logo-wrap">
+      <div class="logo-cube" id="logoCube"></div>
+      <h1 class="logo" id="logo" aria-label="Blockillion"></h1>
+      <div class="splash" id="splash">One in a Blockillion!</div>
+    </div>
+    <div class="menu-buttons">
+      <button class="mc-btn big primary" id="dailyBtn">
+        <span class="btn-title">⛏️ Daily Dig <span id="dailyNo">#1</span></span>
+        <span class="btn-sub" id="dailySub">7 prompts · rarest answers win</span>
+      </button>
+      <button class="mc-btn big" id="endlessBtn">
+        <span class="btn-title">♾️ Endless Mine</span>
+        <span class="btn-sub" id="endlessSub">Beat the clock · Best: 0</span>
+      </button>
+      <div class="row">
+        <button class="mc-btn" id="shopBtn">🛒 Shop</button>
+        <button class="mc-btn" id="statsBtn">🏆 Stats</button>
+        <button class="mc-btn" id="howBtn">❓ How</button>
+      </div>
+    </div>
+    <p class="foot">Fan-made game. Not affiliated with Mojang or Microsoft.</p>
+  </section>
+
+  <!-- GAME -->
+  <section id="game" class="screen">
+    <div class="hud">
+      <div class="hearts" id="hearts"></div>
+      <div class="slots" id="slots"></div>
+      <div class="scorebox"><small>SCORE</small><b id="score">0</b></div>
+    </div>
+    <div class="combo" id="combo"></div>
+
+    <div class="stage" id="stage">
+      <div class="card" id="card">
+        <div class="card-face">
+          <div class="qnum" id="qnum">PROMPT 1 / 7</div>
+          <div class="qico" id="qico">💀</div>
+          <div class="prompt" id="prompt">Name a HOSTILE mob</div>
+          <div class="timer" id="timer"><div class="timer-fill" id="timerFill"></div></div>
+          <form id="answerForm" autocomplete="off">
+            <input id="answer" type="text" maxlength="40" placeholder="Type your answer…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+            <button class="mc-btn primary" id="mineBtn" type="submit">MINE!</button>
+          </form>
+          <div class="feedback" id="feedback"></div>
+          <div class="card-links"><button class="linkbtn" id="skipBtn" type="button">Skip (0 points)</button><button class="linkbtn" id="quitBtn" type="button">Quit to menu</button></div>
+        </div>
+      </div>
+
+      <div class="reveal" id="reveal">
+        <div class="rays" id="rays"></div>
+        <div class="reveal-cube-wrap"><div class="cube-holder" id="revealCube"></div></div>
+        <div class="tier-name" id="tierName">EPIC</div>
+        <div class="ans-name" id="ansName">Zoglin</div>
+        <div class="pct" id="pct">Only 1.2% of players said this</div>
+        <div class="pts" id="pts">+60</div>
+        <div class="insight" id="insight"></div>
+        <button class="mc-btn primary" id="nextBtn">NEXT ▶</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- RESULTS -->
+  <section id="results" class="screen">
+    <div class="panel results-panel">
+      <div class="res-title" id="resTitle">DAILY DIG #1 COMPLETE</div>
+      <div class="res-score"><span id="resScore">0</span><small id="resMax">/700</small></div>
+      <div class="res-rank" id="resRank">Stone Miner</div>
+      <div class="res-row" id="resRow"></div>
+      <div class="res-list" id="resList"></div>
+      <div class="chest-area" id="chestArea">
+        <div class="chest" id="chest">
+          <div class="chest-lid"></div>
+          <div class="chest-body"></div>
+          <div class="chest-lock"></div>
+        </div>
+        <div class="chest-hint" id="chestHint">Tap the chest to open!</div>
+      </div>
+      <div class="res-buttons">
+        <button class="mc-btn primary" id="shareBtn">📋 Share Result</button>
+        <button class="mc-btn" id="againBtn">♾️ Play Endless</button>
+        <button class="mc-btn" id="homeBtn">🏠 Menu</button>
+      </div>
+      <div class="next-daily" id="nextDaily"></div>
+      <div class="tip" id="tip"></div>
+    </div>
+  </section>
+
+  <!-- MODALS -->
+  <div class="modal" id="shopModal">
+    <div class="panel modal-panel">
+      <div class="modal-head"><h2>World Shop</h2><button class="x" data-close>✕</button></div>
+      <p class="sub">Spend emeralds to unlock new 3D worlds. You earn emeralds from every answer, chests and level ups.</p>
+      <div class="shop-grid" id="shopGrid"></div>
+    </div>
+  </div>
+
+  <div class="modal" id="statsModal">
+    <div class="panel modal-panel">
+      <div class="modal-head"><h2>Stats &amp; Achievements</h2><button class="x" data-close>✕</button></div>
+      <div class="stats-grid" id="statsGrid"></div>
+      <h3>Ore Collection</h3>
+      <div class="ore-collection" id="oreCollection"></div>
+      <h3>Achievements <span id="achCount"></span></h3>
+      <div class="ach-grid" id="achGrid"></div>
+    </div>
+  </div>
+
+  <div class="modal" id="howModal">
+    <div class="panel modal-panel">
+      <div class="modal-head"><h2>How to Play</h2><button class="x" data-close>✕</button></div>
+      <div class="how">
+        <p>Each prompt asks you to name something from the blocky world, like <b>"Name a HOSTILE mob"</b>.</p>
+        <p>Any correct answer counts, but <b>rare answers score far more</b>. Everyone says Zombie. Almost nobody says Bogged.</p>
+        <div class="tier-table" id="tierTable"></div>
+        <p>❤️ A wrong answer costs a heart. Lose all 3 and the dig ends.</p>
+        <p>🔥 Chain <b>Rare-or-better</b> answers to build a <b>combo</b> for bonus XP.</p>
+        <p>⛏️ <b>Daily Dig</b>: the same 7 prompts for everyone, once a day. Keep your streak alive!</p>
+        <p>♾️ <b>Endless Mine</b>: beat the clock, earn speed bonuses, and survive as long as you can. Every 5 correct answers restores a heart.</p>
+        <p class="small">Rarity is estimated from how commonly players think of each answer.</p>
+      </div>
+      <button class="mc-btn primary" data-close>LET'S DIG!</button>
+    </div>
+  </div>
+
+  <div class="levelup" id="levelup">
+    <div class="lu-text">LEVEL UP!</div>
+    <div class="lu-num" id="luNum">2</div>
+    <div class="lu-reward" id="luReward">+20 emeralds</div>
+  </div>
+
+  <div id="toasts"></div>
+
+  <script type="module" src="js/game.js"></script>
+</body>
+</html>
