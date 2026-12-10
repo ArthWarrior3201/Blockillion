@@ -334,7 +334,7 @@ export function tierFor(share) {
 // Splash lines for the title screen.
 export const SPLASHES = [
   'One in a Blockillion!', 'Dig deeper!', 'Rare answers win!', '100% blocky!', 'Now in 3D-ish!', 'Don\'t say Zombie!',
-  'Think obscure!', 'Ancient Debris inside!', 'Mine your brain!', 'Daily dig!', 'Never dig straight down!',
+  'Think obscure!', 'Ancient Debris inside!', 'Mine your brain!', 'Infinite digs!', 'Never dig straight down!',
   'Combo time!', 'Netherite or bust!', 'Also try Endless!', 'Coal is for beginners!', 'Big brain energy!', 'Blocks all the way!',
 ];
 
@@ -343,8 +343,12 @@ export const TIPS = [
   'The more obscure your answer, the higher it scores.',
   'Chain Gold-or-better answers in a row to build a combo multiplier.',
   'Endless mode has a timer: answer fast for a speed bonus.',
-  'Open your daily chest for emeralds. Spend them on new worlds in the Shop!',
+  'Clear a dig for the first time to open a loot chest. Spend emeralds on new worlds in the Shop!',
+  'Every 10th dig is a Boss Dig with double emeralds.',
+  'Score 450+ on a dig for three stars. You can replay any dig to improve.',
+  'Once a prompt gets enough answers, its rarity goes LIVE, based on what real players said.',
+  'Be the first player ever to give an answer for a bonus!',
   'A valid answer that most players skip is worth 100 points.',
   'Wrong answers cost a heart. Lose all three and the dig is over.',
-  'Come back tomorrow to keep your streak going.',
+  'Finish a dig every day to keep your streak going.',
 ];

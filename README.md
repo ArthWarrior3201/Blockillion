@@ -6,15 +6,22 @@ Name a hostile mob. Everyone says *Zombie* (10 points). Almost nobody says *Bogg
 
 ## Features
 
-- 🌍 **Real 3D voxel world** behind the game (three.js), slowly orbiting like a title-screen panorama. It flashes, shakes and speeds up when you find rare answers.
-- ⛏️ **Daily Dig**: the same 7 prompts for everyone each day, 3 hearts, shareable emoji results, daily streaks.
+- 🗺️ **Infinite Digs**: every player starts at **Dig 1** and digs deeper forever, through Grassland, Stone Caves, Deepslate, the Nether, the End and the Void. Earn up to ⭐⭐⭐ per dig, replay any dig to improve, and every 10th dig is a ⚡ **Boss Dig** with double rewards.
+- 📡 **Live rarity that switches on by itself**: every correct answer is counted on a shared counter. Each prompt starts with **estimated** rarity ("~3% of players would say this"). Once it has collected enough real answers (100 by default), it automatically switches to **LIVE** rarity ("📡 3% of players said this"), and all the wording follows.
+- 🥇 **First-ever answers**: be the first player ever to say something and get a bonus. There's also "You beat 73% of players on this dig" and a worldwide answer counter.
+- 🌍 **Real 3D voxel world** (three.js) behind the game. It reacts to every reveal with flashes, screen shake and speed-ups. Each world has its own ambient particles (fireflies, petals, snow, embers, end dust).
+- ⛏️ **Mining reveal**: crack the block open to see which ore your answer is: Coal → Iron → Gold → Diamond → Emerald → **Netherite** (One in a Blockillion).
 - ♾️ **Endless Mine**: a timer that keeps getting shorter, speed bonuses, combo multipliers, and a heart back every 5 answers.
-- 💎 **Ore rarity tiers**: Coal → Iron → Gold → Diamond → Emerald → **Netherite** (One in a Blockillion).
-- 🧱 **Mining reveal**: every answer is a block you crack open to see which ore is inside.
-- 📈 **Progression**: XP and levels, emeralds, loot chests (with a jackpot chance), 23 achievements and an ore collection.
-- 🛒 **World Shop**: unlock Golden Hour, Cherry Grove, Frozen Peaks, The Nether and The End as your 3D background.
-- 🔊 Synthesized retro sound effects (no audio files), plus procedural pixel textures (no image files).
-- 📱 Works on mobile and desktop. Progress is saved in your browser.
+- 📈 XP and levels, emeralds, loot chests (with a jackpot chance), day streaks, 29 achievements, an ore collection, and a World Shop with 6 unlockable 3D worlds.
+- 🔊 Synthesized retro sound effects and procedural pixel textures, so there are no asset files.
+
+## Live rarity settings
+
+See `js/config.js`. It uses the free, no-signup [Abacus](https://abacus.jasoncameron.dev) counter API by default. If the service can't be reached, the game falls back to its built-in estimates without breaking. Settings:
+
+- `minAnswers`: how many answers a prompt needs before it goes live.
+- `prior`: how strongly the estimate smooths thin live data.
+- `namespace`: change it to reset all live counts.
 
 ## Play locally
 
