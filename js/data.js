@@ -3,6 +3,9 @@
 // Rarity (and therefore points) is estimated from that ordering, so the deeper
 // you dig into your Minecraft knowledge, the more you score.
 // Format: "Display Name|alias|alias"
+// Hand-ordered lists come first (they set the popularity order); every other valid
+// name from the full Minecraft dictionary (js/mcdict.js) is appended at the end.
+import { MC } from './mcdict.js';
 
 const MOBS_HOSTILE = [
   'Zombie', 'Creeper', 'Skeleton', 'Spider', 'Enderman|ender man', 'Witch', 'Slime', 'Phantom',
@@ -10,7 +13,7 @@ const MOBS_HOSTILE = [
   'Warden', 'Silverfish', 'Guardian', 'Vindicator', 'Evoker', 'Stray', 'Zombie Villager', 'Ravager',
   'Piglin Brute', 'Hoglin', 'Shulker', 'Vex', 'Endermite', 'Elder Guardian', 'Breeze', 'Zoglin',
   'Bogged', 'Creaking', 'Illusioner', 'Chicken Jockey', 'Spider Jockey', 'Ender Dragon|dragon',
-  'Wither|the wither',
+  'Wither|the wither', 'Parched', 'Frostbite|frostbite zombie', 'Giant|giant zombie',
 ];
 
 const MOBS_PASSIVE = [
@@ -18,12 +21,14 @@ const MOBS_PASSIVE = [
   'Parrot', 'Fox', 'Turtle', 'Axolotl', 'Donkey', 'Mooshroom|mushroom cow', 'Frog', 'Ocelot', 'Cod',
   'Salmon', 'Allay', 'Mule', 'Camel', 'Glow Squid', 'Tropical Fish', 'Sniffer', 'Strider', 'Snow Golem|snowman',
   'Wandering Trader', 'Tadpole', 'Skeleton Horse', 'Armadillo', 'Happy Ghast', 'Copper Golem', 'Pufferfish|puffer fish',
-  'Zombie Horse', 'Trader Llama',
+  'Zombie Horse', 'Trader Llama', 'Nautilus', 'Sulfur Cube', 'Camel Husk', 'Wolf|dog', 'Bee', 'Turtle', 'Dolphin', 'Goat',
+  'Panda', 'Llama', 'Polar Bear', 'Iron Golem|golem',
 ];
 
 const MOBS_UNDEAD = [
   'Zombie', 'Skeleton', 'Wither Skeleton', 'Drowned', 'Husk', 'Phantom', 'Zombie Villager', 'Stray',
   'Wither|the wither', 'Zombified Piglin|zombie pigman|pigman|zombie piglin', 'Skeleton Horse', 'Zoglin', 'Zombie Horse', 'Bogged',
+  'Parched', 'Frostbite|frostbite zombie', 'Camel Husk', 'Zombie Nautilus', 'Giant|giant zombie',
 ];
 
 const MOBS_NETHER = [
@@ -33,7 +38,7 @@ const MOBS_NETHER = [
 
 const MOBS_WATER = [
   'Squid', 'Dolphin', 'Fish', 'Drowned', 'Guardian', 'Turtle', 'Axolotl', 'Pufferfish|puffer fish', 'Salmon', 'Cod',
-  'Tropical Fish', 'Glow Squid', 'Elder Guardian', 'Frog', 'Tadpole',
+  'Tropical Fish', 'Glow Squid', 'Elder Guardian', 'Frog', 'Tadpole', 'Nautilus', 'Zombie Nautilus',
 ];
 
 const MOBS_FLYING = [
@@ -43,11 +48,12 @@ const MOBS_FLYING = [
 
 const MOBS_TAME = [
   'Wolf|dog', 'Cat', 'Horse', 'Parrot', 'Donkey', 'Llama', 'Mule', 'Fox', 'Ocelot', 'Trader Llama', 'Skeleton Horse',
+  'Camel', 'Nautilus', 'Zombie Horse', 'Axolotl', 'Allay', 'Happy Ghast',
 ];
 
 const MOBS_RIDE = [
   'Horse', 'Pig', 'Donkey', 'Strider', 'Camel', 'Mule', 'Llama', 'Happy Ghast', 'Skeleton Horse', 'Trader Llama',
-  'Zombie Horse', 'Minecart', 'Boat',
+  'Zombie Horse', 'Minecart', 'Boat', 'Nautilus', 'Zombie Nautilus', 'Camel Husk', 'Ravager', 'Spider', 'Chicken',
 ];
 
 const MOBS_NEUTRAL = [
@@ -57,7 +63,16 @@ const MOBS_NEUTRAL = [
 
 const MOBS_DROP_LEATHER = ['Cow', 'Horse', 'Mooshroom|mushroom cow', 'Llama', 'Donkey', 'Hoglin', 'Mule', 'Trader Llama', 'Rabbit|bunny', 'Camel'];
 const MOBS_DROP_FLESH = ['Zombie', 'Zombie Villager', 'Husk', 'Drowned', 'Zombified Piglin|zombie pigman|pigman|zombie piglin', 'Zombie Horse', 'Zoglin'];
-const MOBS_DROP_BONE = ['Skeleton', 'Wither Skeleton', 'Stray', 'Skeleton Horse', 'Bogged'];
+const MOBS_DROP_BONE = ['Skeleton', 'Wither Skeleton', 'Stray', 'Skeleton Horse', 'Bogged', 'Parched', 'Fish|cod|salmon', 'Pufferfish|puffer fish', 'Tropical Fish'];
+const ZOMBIES = ['Zombie', 'Husk', 'Drowned', 'Zombie Villager', 'Zombified Piglin|zombie pigman|pigman|zombie piglin', 'Baby Zombie', 'Zombie Horse',
+  'Zoglin', 'Frostbite|frostbite zombie', 'Zombie Nautilus', 'Chicken Jockey', 'Giant|giant zombie'];
+const SKELETONS = ['Skeleton', 'Stray', 'Wither Skeleton', 'Bogged', 'Skeleton Horse', 'Parched', 'Skeleton Horseman', 'Wither|the wither'];
+const NEW_MOBS = ['Breeze', 'Bogged', 'Creaking', 'Happy Ghast', 'Armadillo', 'Copper Golem', 'Nautilus', 'Sulfur Cube', 'Frostbite|frostbite zombie',
+  'Zombie Nautilus', 'Parched', 'Camel Husk', 'Sniffer', 'Camel', 'Allay', 'Warden', 'Frog', 'Tadpole'];
+const CAVE_BIOMES = ['Lush Caves', 'Deep Dark', 'Dripstone Caves', 'Ice Caves', 'Sulfur Caves'];
+const POTIONS = ['Healing|instant health', 'Strength', 'Swiftness|speed', 'Invisibility', 'Night Vision', 'Fire Resistance', 'Regeneration', 'Poison',
+  'Harming|instant damage', 'Leaping|jump boost', 'Water Breathing', 'Slow Falling', 'Weakness', 'Slowness', 'Turtle Master', 'Luck',
+  'Awkward Potion|awkward', 'Wind Charging', 'Weaving', 'Oozing', 'Infestation', 'Freezing', 'Mundane Potion|mundane', 'Thick Potion|thick'];
 
 const MOBS_ALL_EXTRA = ['Wolf|dog', 'Iron Golem|golem', 'Bee', 'Polar Bear', 'Llama', 'Panda', 'Dolphin', 'Goat', 'Piglin', ];
 
@@ -82,7 +97,7 @@ const GRAVITY_BLOCKS = [
 ];
 
 const WOOD = [
-  'Oak', 'Birch', 'Spruce', 'Dark Oak', 'Jungle', 'Acacia', 'Cherry', 'Mangrove', 'Crimson', 'Warped', 'Bamboo', 'Pale Oak',
+  'Oak', 'Birch', 'Spruce', 'Dark Oak', 'Jungle', 'Acacia', 'Cherry', 'Mangrove', 'Crimson', 'Warped', 'Bamboo', 'Pale Oak', 'Poplar',
 ];
 
 const DYES = [
@@ -99,13 +114,13 @@ const BIOMES = [
   'Wooded Badlands', 'Savanna Plateau', 'Grove', 'Snowy Slopes', 'Jagged Peaks', 'Frozen Peaks', 'Stony Peaks', 'Stony Shore',
   'Old Growth Pine Taiga', 'Old Growth Spruce Taiga', 'Old Growth Birch Forest', 'Windswept Forest', 'Windswept Gravelly Hills',
   'Windswept Savanna', 'Sparse Jungle', 'Deep Cold Ocean', 'Deep Frozen Ocean', 'Deep Lukewarm Ocean', 'End Highlands', 'End Midlands',
-  'Small End Islands', 'End Barrens', 'The Void|void',
+  'Small End Islands', 'End Barrens', 'The Void|void', 'Dappled Forest', 'Sulfur Caves', 'Ice Caves',
 ];
 
 const BIOMES_NETHER = ['Nether Wastes', 'Crimson Forest', 'Warped Forest', 'Soul Sand Valley', 'Basalt Deltas'];
 const BIOMES_COLD = [
   'Snowy Plains|snowy tundra|tundra', 'Ice Spikes', 'Snowy Taiga', 'Frozen Ocean', 'Frozen River', 'Snowy Slopes', 'Frozen Peaks', 'Snowy Beach',
-  'Grove', 'Jagged Peaks', 'Deep Frozen Ocean', 'Cold Ocean', 'Deep Cold Ocean',
+  'Grove', 'Jagged Peaks', 'Deep Frozen Ocean', 'Cold Ocean', 'Deep Cold Ocean', 'Ice Caves',
 ];
 const BIOMES_OCEAN = [
   'Ocean', 'Deep Ocean', 'Warm Ocean', 'Frozen Ocean', 'Cold Ocean', 'Lukewarm Ocean', 'Deep Cold Ocean', 'Deep Frozen Ocean', 'Deep Lukewarm Ocean',
@@ -166,7 +181,7 @@ const ARMOR_MATERIALS = ['Diamond', 'Iron', 'Netherite', 'Gold|golden', 'Leather
 const TOOLS = [
   'Pickaxe', 'Sword', 'Axe', 'Shovel', 'Bow', 'Hoe', 'Fishing Rod', 'Shears', 'Flint and Steel', 'Crossbow', 'Trident', 'Shield',
   'Bucket', 'Compass', 'Clock', 'Lead|leash', 'Mace', 'Spyglass', 'Brush', 'Carrot on a Stick', 'Recovery Compass', 'Warped Fungus on a Stick',
-  'Spear', 'Wind Charge', 'Map',
+  'Spear', 'Wind Charge', 'Map', 'Elytra', 'Fishing Rod', 'Snowball', 'Ice Ball', 'Trident', 'Arrow',
 ];
 
 const IRON_CRAFTS = [
@@ -207,13 +222,13 @@ const STRUCTURES = [
 
 const MUSIC_DISCS = [
   'Pigstep', 'Cat', '13|thirteen', 'Otherside', 'Blocks', 'Chirp', 'Mall', 'Mellohi', 'Far', 'Stal', 'Strad', 'Ward', 'Wait', '11|eleven',
-  'Relic', '5|five', 'Creator', 'Precipice', 'Creator (Music Box)|creator music box', 'Tears', 'Lava Chicken',
+  'Relic', '5|five', 'Creator', 'Precipice', 'Creator (Music Box)|creator music box', 'Tears', 'Lava Chicken', 'Bounce', 'Flurry',
 ];
 
 const FLOWERS = [
-  'Rose|poppy', 'Dandelion', 'Tulip|red tulip', 'Sunflower', 'Blue Orchid', 'Allium', 'Cornflower', 'Lily of the Valley', 'Oxeye Daisy|daisy',
+  'Poppy|rose', 'Dandelion', 'Tulip|red tulip', 'Sunflower', 'Blue Orchid', 'Allium', 'Cornflower', 'Lily of the Valley', 'Oxeye Daisy|daisy',
   'Wither Rose', 'Peony', 'Lilac', 'Rose Bush', 'Azure Bluet|bluet', 'Orange Tulip', 'White Tulip', 'Pink Tulip', 'Torchflower', 'Pink Petals',
-  'Spore Blossom', 'Pitcher Plant', 'Chorus Flower', 'Open Eyeblossom|eyeblossom|closed eyeblossom', 'Wildflowers', 'Cactus Flower', 'Flowering Azalea',
+  'Spore Blossom', 'Pitcher Plant', 'Chorus Flower', 'Open Eyeblossom|eyeblossom|closed eyeblossom', 'Wildflowers', 'Cactus Flower', 'Flowering Azalea', 'Golden Dandelion', 'Closed Eyeblossom',
 ];
 
 const CROPS = [
@@ -239,7 +254,8 @@ const STONES = [
   'Stone', 'Cobblestone', 'Granite', 'Diorite', 'Andesite', 'Deepslate', 'Obsidian', 'Sandstone', 'Mossy Cobblestone', 'Stone Bricks',
   'Bedrock', 'Netherrack', 'End Stone', 'Basalt', 'Blackstone', 'Tuff', 'Calcite', 'Smooth Stone', 'Red Sandstone', 'Cobbled Deepslate',
   'Dripstone Block', 'Prismarine', 'Terracotta', 'Polished Granite', 'Polished Diorite', 'Polished Andesite', 'Chiseled Stone Bricks',
-  'Cracked Stone Bricks', 'Mossy Stone Bricks', 'Smooth Basalt', 'Mud Bricks', 'Resin Bricks',
+  'Cracked Stone Bricks', 'Mossy Stone Bricks', 'Smooth Basalt', 'Mud Bricks', 'Resin Bricks', 'Cinnabar', 'Sulfur', 'Potent Sulfur',
+  'Polished Tuff', 'Tuff Bricks', 'Polished Calcite', 'Chiseled Soulshale', 'Gilded Blackstone', 'Polished Blackstone', 'Packed Mud',
 ];
 
 const GEMS = [
@@ -253,24 +269,28 @@ const BOSS_DROPS = [
   'Wither Skeleton Skull|wither skull', 'Saddle', 'Music Disc|disc', 'Dragon\'s Breath|dragon breath', 'Ominous Bottle',
 ];
 
-const ALL_MOBS = dedupe([...MOBS_HOSTILE, ...MOBS_PASSIVE, ...MOBS_UNDEAD, ...MOBS_NETHER, ...MOBS_WATER, ...MOBS_NEUTRAL, ...MOBS_ALL_EXTRA]);
+const ALL_MOBS = [...MOBS_HOSTILE, ...MOBS_PASSIVE, ...MOBS_UNDEAD, ...MOBS_NETHER, ...MOBS_WATER, ...MOBS_NEUTRAL, ...MOBS_ALL_EXTRA,
+  ...MC.hostile, ...MC.passive];
 
-function dedupe(list) {
-  const seen = new Set();
-  return list.filter((e) => {
-    const k = e.split('|')[0].toLowerCase();
-    if (seen.has(k)) return false;
-    seen.add(k);
-    return true;
-  });
+// Merges lists, dropping any entry whose name or alias is already present.
+const nk = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '');
+function merge(...lists) {
+  const seen = new Set(), out = [];
+  for (const e of lists.flat()) {
+    const keys = e.split('|').map(nk);
+    if (keys.some((k) => seen.has(k))) continue;
+    keys.forEach((k) => seen.add(k));
+    out.push(e);
+  }
+  return out;
 }
 
 // d = difficulty 1 (easy) .. 3 (hard). ico = emoji used on the category card.
 export const CATEGORIES = [
-  { id: 'hostile', prompt: 'Name a HOSTILE mob', ico: '💀', d: 1, list: MOBS_HOSTILE },
-  { id: 'passive', prompt: 'Name a PASSIVE mob', ico: '🐄', d: 1, list: MOBS_PASSIVE },
-  { id: 'anymob', prompt: 'Name ANY mob', ico: '👾', d: 1, list: ALL_MOBS },
-  { id: 'undead', prompt: 'Name an UNDEAD mob', ico: '🧟', d: 2, list: MOBS_UNDEAD },
+  { id: 'hostile', prompt: 'Name a HOSTILE mob', ico: '💀', d: 1, list: merge(MOBS_HOSTILE, MC.hostile) },
+  { id: 'passive', prompt: 'Name a PASSIVE mob', ico: '🐄', d: 1, list: merge(MOBS_PASSIVE, MC.passive) },
+  { id: 'anymob', prompt: 'Name ANY mob', ico: '👾', d: 1, list: merge(ALL_MOBS) },
+  { id: 'undead', prompt: 'Name an UNDEAD mob', ico: '🧟', d: 2, list: merge(MOBS_UNDEAD) },
   { id: 'nethermob', prompt: 'Name a mob that spawns in the NETHER', ico: '🔥', d: 2, list: MOBS_NETHER },
   { id: 'watermob', prompt: 'Name a mob that lives in WATER', ico: '🌊', d: 1, list: MOBS_WATER },
   { id: 'flying', prompt: 'Name a mob that can FLY', ico: '🪽', d: 2, list: MOBS_FLYING },
@@ -280,22 +300,22 @@ export const CATEGORIES = [
   { id: 'leather', prompt: 'Name a mob that can drop LEATHER', ico: '🟫', d: 2, list: MOBS_DROP_LEATHER },
   { id: 'flesh', prompt: 'Name a mob that drops ROTTEN FLESH', ico: '🥩', d: 2, list: MOBS_DROP_FLESH },
   { id: 'bone', prompt: 'Name a mob that can drop BONES', ico: '🦴', d: 3, list: MOBS_DROP_BONE },
-  { id: 'ore', prompt: 'Name an ORE block', ico: '⛏️', d: 1, list: ORES },
-  { id: 'light', prompt: 'Name a block that gives off LIGHT', ico: '💡', d: 2, list: LIGHT_BLOCKS },
+  { id: 'ore', prompt: 'Name an ORE block', ico: '⛏️', d: 1, list: merge(ORES, MC.ores) },
+  { id: 'light', prompt: 'Name a block that gives off LIGHT', ico: '💡', d: 2, list: merge(LIGHT_BLOCKS, MC.light, ['Redstone Ore', 'Copper Bulb', 'Glow Lichen', 'Glow Item Frame', 'Glow Squid']) },
   { id: 'gravity', prompt: 'Name a block affected by GRAVITY', ico: '⬇️', d: 3, list: GRAVITY_BLOCKS },
   { id: 'wood', prompt: 'Name a type of WOOD', ico: '🪵', d: 1, list: WOOD },
   { id: 'dye', prompt: 'Name a DYE color', ico: '🎨', d: 1, list: DYES },
-  { id: 'biome', prompt: 'Name a BIOME', ico: '🗺️', d: 1, list: BIOMES },
+  { id: 'biome', prompt: 'Name a BIOME', ico: '🗺️', d: 1, list: merge(BIOMES, MC.biomes) },
   { id: 'netherbiome', prompt: 'Name a NETHER biome', ico: '🌋', d: 2, list: BIOMES_NETHER },
   { id: 'coldbiome', prompt: 'Name a SNOWY or FROZEN biome', ico: '❄️', d: 2, list: BIOMES_COLD },
   { id: 'ocean', prompt: 'Name an OCEAN biome', ico: '🐋', d: 3, list: BIOMES_OCEAN },
-  { id: 'enchant', prompt: 'Name an ENCHANTMENT', ico: '✨', d: 1, list: ENCHANTS },
+  { id: 'enchant', prompt: 'Name an ENCHANTMENT', ico: '✨', d: 1, list: merge(ENCHANTS, MC.enchants) },
   { id: 'swordench', prompt: 'Name an enchantment for a SWORD', ico: '🗡️', d: 2, list: ENCHANTS_SWORD },
   { id: 'bowench', prompt: 'Name an enchantment for a BOW', ico: '🏹', d: 2, list: ENCHANTS_BOW },
   { id: 'armorench', prompt: 'Name an enchantment for ARMOR', ico: '🛡️', d: 2, list: ENCHANTS_ARMOR },
-  { id: 'effect', prompt: 'Name a STATUS EFFECT', ico: '🧪', d: 1, list: EFFECTS },
+  { id: 'effect', prompt: 'Name a STATUS EFFECT', ico: '🧪', d: 1, list: merge(EFFECTS, MC.effects) },
   { id: 'brew', prompt: 'Name a BREWING ingredient', ico: '⚗️', d: 3, list: BREW_INGREDIENTS },
-  { id: 'food', prompt: 'Name a FOOD you can eat', ico: '🍖', d: 1, list: FOODS },
+  { id: 'food', prompt: 'Name a FOOD you can eat', ico: '🍖', d: 1, list: merge(FOODS, MC.foods) },
   { id: 'badfood', prompt: 'Name a food with a BAD side effect', ico: '🤢', d: 3, list: FOODS_BAD },
   { id: 'furnace', prompt: 'Name something you can SMELT or COOK in a furnace', ico: '🔥', d: 2, list: FURNACE_COOK },
   { id: 'armor', prompt: 'Name an ARMOR material', ico: '🥋', d: 1, list: ARMOR_MATERIALS },
@@ -306,13 +326,20 @@ export const CATEGORIES = [
   { id: 'jobblock', prompt: 'Name a villager JOB SITE block', ico: '🏘️', d: 3, list: JOB_BLOCKS },
   { id: 'station', prompt: 'Name a CRAFTING or UTILITY station', ico: '🧰', d: 1, list: STATIONS },
   { id: 'structure', prompt: 'Name a generated STRUCTURE', ico: '🏰', d: 2, list: STRUCTURES },
-  { id: 'disc', prompt: 'Name a MUSIC DISC', ico: '💿', d: 3, list: MUSIC_DISCS },
+  { id: 'disc', prompt: 'Name a MUSIC DISC', ico: '💿', d: 3, list: merge(MUSIC_DISCS, MC.discs) },
   { id: 'flower', prompt: 'Name a FLOWER', ico: '🌷', d: 2, list: FLOWERS },
   { id: 'crop', prompt: 'Name something you can FARM', ico: '🌾', d: 1, list: CROPS },
   { id: 'netherblock', prompt: 'Name a block found in the NETHER', ico: '🧱', d: 2, list: NETHER_BLOCKS },
   { id: 'end', prompt: 'Name something found in THE END', ico: '🌌', d: 2, list: END_THINGS },
   { id: 'stone', prompt: 'Name a type of STONE or ROCK block', ico: '🪨', d: 2, list: STONES },
   { id: 'gem', prompt: 'Name a MINERAL, gem or ingot item', ico: '💎', d: 1, list: GEMS },
+  { id: 'zombie', prompt: 'Name a kind of ZOMBIE', ico: '🧟', d: 2, list: ZOMBIES },
+  { id: 'skeleton', prompt: 'Name a kind of SKELETON', ico: '💀', d: 2, list: SKELETONS },
+  { id: 'newmob', prompt: 'Name a mob added in 1.19 or LATER', ico: '🆕', d: 3, list: NEW_MOBS },
+  { id: 'cave', prompt: 'Name an underground CAVE biome', ico: '🕳️', d: 2, list: CAVE_BIOMES },
+  { id: 'potion', prompt: 'Name a POTION', ico: '🧪', d: 2, list: POTIONS },
+  { id: 'trim', prompt: 'Name an ARMOR TRIM pattern', ico: '🪖', d: 3, list: MC.trims },
+  { id: 'sherd', prompt: 'Name a POTTERY SHERD pattern', ico: '🏺', d: 3, list: MC.sherds },
   { id: 'rare', prompt: 'Name a RARE drop from a boss or special mob', ico: '🏆', d: 3, list: BOSS_DROPS },
 ];
 
@@ -345,13 +372,13 @@ export const SPLASHES = [
 export const TIPS = [
   'The more obscure your answer, the higher it scores.',
   'Chain Gold-or-better answers in a row to build a combo multiplier.',
-  'Endless mode has a timer: answer fast for a speed bonus.',
+  'Answer fast for a speed bonus.',
   'Clear a dig for the first time to open a loot chest. Spend emeralds on new worlds in the Shop!',
   'Every 10th dig is a Boss Dig with double emeralds.',
   'Score 450+ on a dig for three stars. You can replay any dig to improve.',
   'Once a prompt gets enough answers, its rarity goes LIVE, based on what real players said.',
-  'Be the first player ever to give an answer for a bonus!',
+  'Log in from your profile to sync progress and claim a username.',
   'A valid answer that most players skip is worth 100 points.',
-  'Wrong answers cost a heart. Lose all three and the dig is over.',
+  'Every prompt has a 25-second timer. Wrong guesses cost nothing, so keep trying!',
   'Finish a dig every day to keep your streak going.',
 ];

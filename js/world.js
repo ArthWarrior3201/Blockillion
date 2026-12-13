@@ -9,6 +9,15 @@ export const THEMES = {
   snowy: { name: 'Frozen Peaks', sky: '#b9d3ea', fog: '#dce9f5', tint: [0.96, 1, 1.06], price: 450, icon: 'snow_side' },
   nether: { name: 'The Nether', sky: '#3a0b0b', fog: '#5c1410', tint: [1.1, 0.85, 0.8], price: 700, icon: 'nylium_side' },
   end: { name: 'The End', sky: '#120a1f', fog: '#1d1230', tint: [0.95, 0.9, 1.1], price: 1000, icon: 'endstone' },
+  dappled: { name: 'Dappled Forest', sky: '#9fc8f0', fog: '#f2d6a8', tint: [1.06, 0.98, 0.9], price: 350, icon: 'poplar_orange', isNew: true },
+  pale: { name: 'Pale Garden', sky: '#b9bec6', fog: '#d6d9de', tint: [0.96, 0.97, 1.0], price: 500, icon: 'pale_moss_side', isNew: true },
+  icecaves: { name: 'Ice Caves', sky: '#0f2238', fog: '#2b4f78', tint: [0.9, 0.98, 1.12], price: 800, icon: 'packed_ice', isNew: true },
+  sulfur: { name: 'Sulfur Caves', sky: '#231a0c', fog: '#5a4614', tint: [1.1, 1.0, 0.82], price: 900, icon: 'sulfur', isNew: true },
+};
+// Sky gradient (zenith colour) per theme; the horizon uses the fog colour.
+const ZENITH = {
+  overworld: '#3f8ef0', sunset: '#5a6fd0', cherry: '#6aa8f0', snowy: '#6f9ccc', nether: '#1a0404', end: '#05020c',
+  dappled: '#4a8fe0', pale: '#8a9098', icecaves: '#050c18', sulfur: '#0e0904',
 };
 
 const BLOCKS = {
@@ -32,6 +41,20 @@ const BLOCKS = {
   obsidian: { t: 'obsidian', s: 'obsidian', b: 'obsidian' },
   purpur: { t: 'purpur', s: 'purpur', b: 'purpur' },
   ice: { t: 'ice', s: 'ice', b: 'ice' },
+  pale_moss: { t: 'pale_moss', s: 'pale_moss_side', b: 'dirt' },
+  pale_log: { t: 'log_top', s: 'pale_log', b: 'log_top' },
+  pale_leaves: { t: 'pale_leaves', s: 'pale_leaves', b: 'pale_leaves' },
+  eyeblossom: { t: 'eyeblossom', s: 'eyeblossom', b: 'eyeblossom' },
+  autumn_grass: { t: 'autumn_grass', s: 'autumn_grass_side', b: 'dirt' },
+  poplar_log: { t: 'log_top', s: 'poplar_log', b: 'log_top' },
+  poplar_red_leaves: { t: 'poplar_red', s: 'poplar_red', b: 'poplar_red' },
+  poplar_orange_leaves: { t: 'poplar_orange', s: 'poplar_orange', b: 'poplar_orange' },
+  poplar_yellow_leaves: { t: 'poplar_yellow', s: 'poplar_yellow', b: 'poplar_yellow' },
+  packed_ice: { t: 'packed_ice', s: 'packed_ice', b: 'packed_ice' },
+  blue_ice: { t: 'blue_ice', s: 'blue_ice', b: 'blue_ice' },
+  sulfur: { t: 'sulfur', s: 'sulfur', b: 'sulfur' },
+  cinnabar: { t: 'cinnabar', s: 'cinnabar', b: 'cinnabar' },
+  moss: { t: 'moss', s: 'moss', b: 'moss' },
   ore_coal: { t: 'ore_coal', s: 'ore_coal', b: 'ore_coal' },
   ore_iron: { t: 'ore_iron', s: 'ore_iron', b: 'ore_iron' },
   ore_gold: { t: 'ore_gold', s: 'ore_gold', b: 'ore_gold' },
@@ -108,7 +131,8 @@ function generate(themeId, seed) {
       let h = noise(x * 0.045, z * 0.045, 4);
       let m = noise2(x * 0.03, z * 0.03, 3);
       let height;
-      if (themeId === 'snowy') height = 4 + h * 30 * fall + m * 10 * fall;
+      if (themeId === 'snowy' || themeId === 'icecaves') height = 4 + h * 30 * fall + m * 10 * fall;
+      else if (themeId === 'sulfur') height = 3 + h * 24 * fall + m * 8 * fall;
       else if (themeId === 'nether') height = 3 + h * 22 * fall + m * 6;
       else if (themeId === 'end') height = dist < 0.95 ? 10 + h * 8 * fall : 0;
       else height = 3 + h * 20 * fall + m * 6 * fall;
@@ -132,11 +156,19 @@ function generate(themeId, seed) {
         if (depth > 0 && r() < 0.02) b = 'ore_gold';
       } else if (themeId === 'end') {
         b = 'endstone';
+      } else if (themeId === 'icecaves') {
+        const v = noise2(x * 0.09 + 11, z * 0.09 + y * 0.2);
+        b = depth === 0 ? (h > 14 ? 'snow' : v > 0.55 ? 'blue_ice' : 'packed_ice') : depth < 3 ? 'packed_ice' : (v > 0.6 ? 'blue_ice' : 'stone');
+      } else if (themeId === 'sulfur') {
+        const v = noise2(x * 0.08 + 31, z * 0.08 + y * 0.15);
+        b = v > 0.6 ? 'cinnabar' : depth < 4 || v > 0.42 ? 'sulfur' : 'deepslate';
       } else {
         const beach = h <= sea + 1 && themeId !== 'snowy';
         if (depth === 0) {
           if (beach) b = 'sand';
           else if (themeId === 'snowy') b = h > 12 ? 'snow' : 'snowgrass';
+          else if (themeId === 'pale') b = h > 21 ? 'stone' : r() < 0.12 ? 'moss' : 'pale_moss';
+          else if (themeId === 'dappled') b = h > 21 ? 'stone' : 'autumn_grass';
           else b = h > 21 ? 'stone' : 'grass';
         } else if (depth < 3) b = beach ? 'sand' : (h > 21 && themeId !== 'snowy' ? 'stone' : 'dirt');
         else if (y < 3) b = 'deepslate';
@@ -155,7 +187,7 @@ function generate(themeId, seed) {
     }
     if (h < sea) {
       fluid.push([x, z, sea]);
-    } else if (h >= sea + 1 && r() < (themeId === 'nether' ? 0.008 : themeId === 'end' ? 0.004 : 0.011)) {
+    } else if (h >= sea + 1 && r() < ({ nether: 0.008, end: 0.004, icecaves: 0.007, sulfur: 0.007, pale: 0.016, dappled: 0.018 }[themeId] || 0.011)) {
       treeSpots.push([x, h, z]);
     }
   }
@@ -178,7 +210,48 @@ function generate(themeId, seed) {
       for (let y = 0; y < ph; y++) for (let dx = 0; dx < 2; dx++) for (let dz = 0; dz < 2; dz++) vox.set(x + dx, h + y, z + dz, 'obsidian');
       continue;
     }
+    if (themeId === 'icecaves' || themeId === 'sulfur') {
+      // Ice spikes / sulfur spikes
+      const ph = 4 + Math.floor(r() * 9);
+      const mat = themeId === 'icecaves' ? (r() < 0.5 ? 'blue_ice' : 'packed_ice') : (r() < 0.25 ? 'cinnabar' : 'sulfur');
+      for (let y = 0; y < ph; y++) {
+        vox.set(x, h + y, z, mat);
+        if (y < ph / 3) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) vox.set(x + dx, h + y, z + dz, mat);
+      }
+      continue;
+    }
     if (h > 20) continue;
+    if (themeId === 'pale' || themeId === 'dappled') {
+      const pale = themeId === 'pale';
+      const trunk = pale ? 5 + Math.floor(r() * 2) : 6 + Math.floor(r() * 3);
+      const logB = pale ? 'pale_log' : 'poplar_log';
+      const leafB = pale ? 'pale_leaves' : ['poplar_red_leaves', 'poplar_orange_leaves', 'poplar_yellow_leaves'][Math.floor(r() * 3)];
+      if (pale) { for (let y = 0; y < trunk; y++) for (let dx = 0; dx < 2; dx++) for (let dz = 0; dz < 2; dz++) vox.set(x + dx, h + y, z + dz, logB); }
+      else for (let y = 0; y < trunk; y++) vox.set(x, h + y, z, logB);
+      if (pale) {
+        for (let dy = -1; dy <= 1; dy++) {
+          const rad = dy === 1 ? 2 : 3;
+          for (let dx = -rad; dx <= rad + 1; dx++) for (let dz = -rad; dz <= rad + 1; dz++) {
+            if (Math.abs(dx - 0.5) + Math.abs(dz - 0.5) > rad + 1.2 || r() < 0.12) continue;
+            const yy = h + trunk + dy;
+            if (!vox.get(x + dx, yy, z + dz)) vox.set(x + dx, yy, z + dz, r() < 0.04 ? 'eyeblossom' : leafB);
+          }
+        }
+        // hanging moss
+        for (let k = 0; k < 4; k++) { const hx = x - 2 + Math.floor(r() * 5), hz = z - 2 + Math.floor(r() * 5); vox.set(hx, h + trunk - 2, hz, leafB); }
+      } else {
+        // Tall narrow poplar crown
+        for (let dy = 2; dy <= trunk + 2; dy++) {
+          const rad = dy < 4 || dy > trunk ? 1 : 2;
+          for (let dx = -rad; dx <= rad; dx++) for (let dz = -rad; dz <= rad; dz++) {
+            if (Math.abs(dx) + Math.abs(dz) > rad + (rad === 2 ? 0 : 1) || r() < 0.08) continue;
+            const yy = h + dy;
+            if (!vox.get(x + dx, yy, z + dz)) vox.set(x + dx, yy, z + dz, leafB);
+          }
+        }
+      }
+      continue;
+    }
     const isCherry = themeId === 'cherry';
     const isSpruce = themeId === 'snowy';
     const trunk = 4 + Math.floor(r() * 2);
@@ -217,6 +290,9 @@ function generate(themeId, seed) {
   return { vox, fluid, N, H, sea };
 }
 
+const AO_LEVELS = [0.5, 0.68, 0.84, 1];
+const solid = (vox, p) => (vox.get(p[0], p[1], p[2]) ? 1 : 0);
+
 function buildMesh(vox, atlas, tint, themeId) {
   const pos = [], uv = [], col = [], idx = [];
   const { n, h } = vox;
@@ -236,15 +312,27 @@ function buildMesh(vox, atlas, tint, themeId) {
       const uvs = [[u0, 0], [u1, 0], [u1, 1], [u0, 1]];
       let f = face.f;
       if (b === 'glowstone') f = 1.25;
+      // Smooth per-vertex ambient occlusion: corners tucked against other blocks get darker.
+      const aos = [];
+      const ax = face.dir[0] ? [1, 2] : face.dir[1] ? [0, 2] : [0, 1];
       for (let k = 0; k < 4; k++) {
         const c = face.c[k];
+        const p = [x + face.dir[0], y + face.dir[1], z + face.dir[2]];
+        const s1 = [...p], s2 = [...p];
+        s1[ax[0]] += c[ax[0]] * 2 - 1;
+        s2[ax[1]] += c[ax[1]] * 2 - 1;
+        const cr = [...s1]; cr[ax[1]] += c[ax[1]] * 2 - 1;
+        const a = solid(vox, s1), bb = solid(vox, s2), cc = solid(vox, cr);
+        const lvl = a && bb ? 0 : 3 - (a + bb + cc);
+        aos.push(AO_LEVELS[lvl]);
         pos.push(x + c[0], y + c[1], z + c[2]);
         uv.push(uvs[k][0], uvs[k][1]);
-        // Fake ambient occlusion: darken lower vertices near the ground.
-        const ao = c[1] === 0 && face.k === 's' ? 0.88 : 1;
-        col.push(f * ao * tint[0], f * ao * tint[1], f * ao * tint[2]);
+        const lf = f * AO_LEVELS[lvl];
+        col.push(lf * tint[0], lf * tint[1], lf * tint[2]);
       }
-      idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      // Flip the quad's diagonal so the shading doesn't streak.
+      if (aos[0] + aos[2] < aos[1] + aos[3]) idx.push(base + 1, base + 2, base + 3, base + 1, base + 3, base);
+      else idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
     }
   }
   const g = new THREE.BufferGeometry();
@@ -257,7 +345,7 @@ function buildMesh(vox, atlas, tint, themeId) {
 
 function buildFluid(fluid, atlas, themeId) {
   const pos = [], uv = [], idx = [];
-  const tex = themeId === 'nether' ? 'lava' : themeId === 'snowy' ? 'ice' : 'water';
+  const tex = themeId === 'nether' ? 'lava' : themeId === 'snowy' || themeId === 'icecaves' ? 'ice' : 'water';
   const ti = atlas.index[tex];
   const u0 = ti / atlas.count + 0.002, u1 = (ti + 1) / atlas.count - 0.002;
   for (const [x, z, y] of fluid) {
@@ -328,10 +416,10 @@ export class World {
     // Clouds / ash
     this.clouds = new THREE.Group();
     const cr = rng(seed + 3);
-    const cloudColor = themeId === 'nether' ? 0x8a3a2a : themeId === 'end' ? 0x6a4a9a : 0xffffff;
+    const cloudColor = { nether: 0x8a3a2a, end: 0x6a4a9a, icecaves: 0x9fc8ff, sulfur: 0xbfa040, pale: 0xe6e8ec }[themeId] || 0xffffff;
     const cm = this.cloudMat.clone();
     cm.color = new THREE.Color(cloudColor);
-    cm.opacity = themeId === 'end' || themeId === 'nether' ? 0.35 : 0.8;
+    cm.opacity = ['end', 'nether', 'icecaves', 'sulfur'].includes(themeId) ? 0.3 : 0.8;
     for (let i = 0; i < 14; i++) {
       const w = 4 + Math.floor(cr() * 10), d = 3 + Math.floor(cr() * 7);
       const c = new THREE.Mesh(new THREE.BoxGeometry(w, 1, d), cm);
@@ -341,12 +429,12 @@ export class World {
     group.add(this.clouds);
 
     // End: stars
-    if (themeId === 'end' || themeId === 'nether') {
+    if (themeId === 'end' || themeId === 'nether' || themeId === 'icecaves' || themeId === 'sulfur') {
       const sp = [];
       for (let i = 0; i < 400; i++) sp.push((cr() - 0.5) * 300, (cr() - 0.2) * 150, (cr() - 0.5) * 300);
       const sg = new THREE.BufferGeometry();
       sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
-      const stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: themeId === 'end' ? 0xe0c8ff : 0xff9a50, size: 0.6 }));
+      const stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: { end: 0xe0c8ff, icecaves: 0xbfe4ff, sulfur: 0xffe27a }[themeId] || 0xff9a50, size: 0.6 }));
       group.add(stars);
     }
 
@@ -357,7 +445,27 @@ export class World {
     this.sky = new THREE.Color(theme.sky);
     this.fogColor = new THREE.Color(theme.fog);
     this.scene.background = this.sky.clone();
-    this.scene.fog = new THREE.Fog(this.fogColor.clone(), 45, 120);
+    this.scene.fog = new THREE.Fog(this.fogColor.clone(), 55, 140);
+    // Gradient sky dome with a soft sun glow.
+    if (!this.dome) {
+      this.domeMat = new THREE.ShaderMaterial({
+        side: THREE.BackSide, depthWrite: false, fog: false,
+        uniforms: { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, sun: { value: new THREE.Color() }, flash: { value: new THREE.Color() }, flashAmt: { value: 0 } },
+        vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 sun; uniform vec3 flash; uniform float flashAmt; varying vec3 vDir;
+          void main(){ float h = clamp(vDir.y, -0.2, 1.0); vec3 c = mix(horizon, top, pow(max(h, 0.0), 0.55));
+          vec3 sd = normalize(vec3(0.55, 0.42, -0.72)); float s = max(dot(normalize(vDir), sd), 0.0);
+          c += sun * (pow(s, 64.0) * 0.9 + pow(s, 6.0) * 0.22); c = mix(c, flash, flashAmt); gl_FragColor = vec4(c, 1.0); }`,
+      });
+      this.dome = new THREE.Mesh(new THREE.SphereGeometry(320, 32, 16), this.domeMat);
+      this.dome.renderOrder = -1;
+      this.dome.frustumCulled = false;
+      this.scene.add(this.dome);
+    }
+    const night = themeId === 'nether' || themeId === 'end' || themeId === 'icecaves' || themeId === 'sulfur';
+    this.domeMat.uniforms.top.value.set(ZENITH[themeId] || theme.sky);
+    this.domeMat.uniforms.horizon.value.set(theme.fog);
+    this.domeMat.uniforms.sun.value.set(night ? '#000000' : themeId === 'sunset' ? '#ffb070' : '#fff4d6');
     this.sea = sea;
   }
 
@@ -396,6 +504,11 @@ export class World {
       this.flash = Math.max(0, this.flash - dt * 1.6);
       this.scene.background.copy(this.sky).lerp(this.flashColor, this.flash * 0.55);
       this.scene.fog.color.copy(this.fogColor).lerp(this.flashColor, this.flash * 0.55);
+    }
+    if (this.domeMat) {
+      this.domeMat.uniforms.flash.value.copy(this.flashColor);
+      this.domeMat.uniforms.flashAmt.value = this.flash * 0.55;
+      this.dome.position.copy(this.camera.position);
     }
     this.renderer.render(this.scene, this.camera);
   }

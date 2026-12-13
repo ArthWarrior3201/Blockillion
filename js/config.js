@@ -15,3 +15,12 @@ export const LIVE = {
   minPlaysForPercentile: 10,
   timeoutMs: 2500,
 };
+
+// Accounts, cloud saves and the leaderboard (https://supabase.com).
+// The publishable key is meant to be public: row level security in supabase/schema.sql
+// decides what each player may read and write.
+export const SUPABASE = {
+  url: 'https://ogcefxcnwffourdtjrab.supabase.co',
+  key: 'sb_publishable_N1Csr9YnS_Ex8PJW3sd9TQ_H0tpWlUZ',
+  usernameDays: 50,
+};

@@ -4,6 +4,8 @@ import { sfx } from './audio.js';
 import { live } from './live.js';
 import { LIVE } from './config.js';
 import { ITEMS, itemIcon, drawHead, randomName } from './items.js';
+import { MC_KINDS } from './mcdict.js';
+import { cloud } from './cloud.js';
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -38,10 +40,14 @@ const CRACKS = [1, 2, 3].map((stage) => {
 // ---------------------------------------------------------------- layers (infinite digs)
 const LAYERS = [
   { from: 1, name: 'Grassland', tex: { top: 'grass_top', side: 'grass_side', bottom: 'dirt' }, bg: 'grass_side', color: '#6aad3d' },
-  { from: 6, name: 'Topsoil', tex: 'dirt', bg: 'dirt', color: '#9b7653' },
-  { from: 11, name: 'Stone Caves', tex: 'stone', bg: 'stone', color: '#9a9a9a' },
-  { from: 21, name: 'Ore Veins', tex: 'ore_iron', bg: 'stone', color: '#e8c9a8' },
-  { from: 31, name: 'Deepslate', tex: 'deepslate', bg: 'deepslate', color: '#7a7a88' },
+  { from: 6, name: 'Dappled Forest', tex: { top: 'autumn_grass', side: 'autumn_grass_side', bottom: 'dirt' }, bg: 'poplar_orange', color: '#f2a23a' },
+  { from: 11, name: 'Pale Garden', tex: { top: 'pale_moss', side: 'pale_moss_side', bottom: 'dirt' }, bg: 'pale_leaves', color: '#d6d9de' },
+  { from: 16, name: 'Stone Caves', tex: 'stone', bg: 'stone', color: '#9a9a9a' },
+  { from: 21, name: 'Lush Caves', tex: 'moss', bg: 'moss', color: '#8fd14a' },
+  { from: 26, name: 'Ice Caves', tex: 'packed_ice', bg: 'packed_ice', color: '#9fd0ff' },
+  { from: 31, name: 'Ore Veins', tex: 'ore_iron', bg: 'stone', color: '#e8c9a8' },
+  { from: 36, name: 'Sulfur Caves', tex: 'sulfur', bg: 'sulfur', color: '#f0dc5a' },
+  { from: 41, name: 'Deep Dark', tex: 'deepslate', bg: 'deepslate', color: '#4ad0d0' },
   { from: 46, name: 'The Nether', tex: { top: 'nylium_top', side: 'nylium_side', bottom: 'netherrack' }, bg: 'netherrack', color: '#ff5a3a' },
   { from: 66, name: 'The End', tex: 'endstone', bg: 'endstone', color: '#e0e4a4' },
   { from: 91, name: 'The Void', tex: 'obsidian', bg: 'obsidian', color: '#b48cff' },
@@ -75,14 +81,23 @@ const defaultSave = () => ({
   digs: {}, unlocked: 1, run: null,
   endlessBest: 0, endlessBestCount: 0,
   played: 0, totalScore: 0, bestDig: 0, answers: 0, bossClears: 0, questsDone: 0,
-  items: { spyglass: 2, totem: 1, clock: 1 }, quests: null, pid: Math.floor(Math.random() * 1e9),
+  items: { spyglass: 2, clock: 2 }, quests: null, pid: Math.floor(Math.random() * 1e9), updatedAt: 0,
   tiers: { coal: 0, iron: 0, gold: 0, diamond: 0, emerald: 0, netherite: 0 },
   worlds: ['overworld'], world: 'overworld', ach: {}, seenHow: false,
 });
 let save;
 try { save = Object.assign(defaultSave(), JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch { save = defaultSave(); }
 delete save.daily; // old daily-mode data
-const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { /* storage blocked */ } };
+// The heart system is gone: drop its leftovers from older saves.
+if (save.items) { if (save.items.totem) save.items.clock = (save.items.clock || 0) + save.items.totem; delete save.items.totem; }
+if (save.run) delete save.run.hearts;
+delete save.ach.totem; delete save.ach.flawless;
+let syncReady = false;
+const persist = () => {
+  save.updatedAt = Date.now();
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { /* storage blocked */ }
+  if (syncReady && cloud.user) cloud.queuePush(save, cloudStats());
+};
 const totalStars = () => Object.values(save.digs).reduce((a, d) => a + (d.stars || 0), 0);
 
 // ---------------------------------------------------------------- dates / streak
@@ -131,7 +146,13 @@ function lev(a, b) {
 const tolerance = (len) => (len >= 9 ? 2 : len >= 5 ? 1 : 0);
 
 const CAT = {};
+// Every name in Minecraft (js/mcdict.js), used to explain wrong answers:
+// "real, but doesn't fit this prompt" vs "not in Minecraft at all".
 const GLOBAL = new Map();
+for (const [name, kind] of Object.entries(MC_KINDS)) {
+  const k = keyOf(name);
+  if (k && !GLOBAL.has(k)) GLOBAL.set(k, { name, kind });
+}
 for (const cat of CATEGORIES) {
   const N = cat.list.length;
   const s = N <= 8 ? 2.1 : N <= 20 ? 1.5 : 1.2;
@@ -144,7 +165,7 @@ for (const cat of CATEGORIES) {
   const sum = entries.reduce((a, e) => a + e.w, 0);
   for (const e of entries) {
     e.share = e.w / sum;
-    for (const k of e.keys) if (!GLOBAL.has(k)) GLOBAL.set(k, e.name);
+    for (const k of e.keys) if (!GLOBAL.has(k)) GLOBAL.set(k, { name: e.name, kind: MC_KINDS[e.name] || 'thing' });
   }
   for (const e of entries) e.more = entries.reduce((a, o) => a + (o.share > e.share ? o.share : 0), 0);
   const sorted = [...entries].sort((a, b) => b.share - a.share);
@@ -167,14 +188,22 @@ function matchAnswer(catId, input) {
   }
   return null;
 }
+// Returns { name, kind, typo } for anything that exists in Minecraft, or null.
 function globalName(input) {
   const k = keyOf(input);
+  if (!k) return null;
   if (GLOBAL.has(k)) return GLOBAL.get(k);
   const tol = tolerance(k.length);
   if (!tol) return null;
-  for (const [gk, name] of GLOBAL) if (lev(k, gk) <= tol) return name;
-  return null;
+  let best = null, bd = 99;
+  for (const [gk, v] of GLOBAL) {
+    const d = lev(k, gk);
+    if (d < bd && d <= Math.min(tol, tolerance(gk.length))) { bd = d; best = v; }
+  }
+  return best && { ...best, typo: true };
 }
+// "Name a HOSTILE mob" -> "a hostile mob"
+const promptGoal = (p) => p.replace(/^Name (an?|any|something|some) /i, (m, w) => w.toLowerCase() + ' ').replace(/^Name /i, '').toLowerCase();
 
 // ---------------------------------------------------------------- world (3D)
 let world = null;
@@ -229,6 +258,10 @@ const AMBIENT = {
   snowy: { colors: ['#ffffff', '#e6f2ff'], vy: 0.9, glow: false, rate: 0.18 },
   nether: { colors: ['#ff8a3a', '#ffcf5a', '#ff5a2a'], vy: -0.8, glow: true, rate: 0.16 },
   end: { colors: ['#d8b4ff', '#b48cff', '#ffffff'], vy: -0.35, glow: true, rate: 0.1 },
+  dappled: { colors: ['#e2603a', '#f2a23a', '#f6dc5a'], vy: 0.8, glow: false, rate: 0.12, petal: true },
+  pale: { colors: ['#e3e7e1', '#c3c8c2', '#ff9a3c'], vy: -0.18, glow: true, rate: 0.08 },
+  icecaves: { colors: ['#ffffff', '#bfe4ff', '#8cb6ff'], vy: 0.7, glow: true, rate: 0.16 },
+  sulfur: { colors: ['#f0dc5a', '#ffe27a', '#c8423a'], vy: -0.45, glow: true, rate: 0.14 },
 };
 function ambient() {
   const a = AMBIENT[save.world] || AMBIENT.overworld;
@@ -329,38 +362,6 @@ function setCrack(cube, stage) {
   cube.querySelectorAll('.crack').forEach((c) => { c.style.backgroundImage = stage ? `url(${CRACKS[stage - 1]})` : 'none'; });
 }
 
-function heartSVG(full) {
-  const shape = ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'];
-  const W = 9, H = 8, cells = new Set();
-  shape.forEach((row, y) => [...row].forEach((ch, x) => ch === 'X' && cells.add(`${x + 1},${y + 1}`)));
-  let rects = '';
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    if (cells.has(`${x},${y}`)) {
-      let col = full ? '#e3242b' : '#3a1414';
-      if (full && ((x === 2 && y === 2) || (x === 3 && y === 2) || (x === 2 && y === 3))) col = '#ffb3b3';
-      if (full && y >= 4 && x >= 5) col = '#a8141a';
-      rects += `<rect x='${x}' y='${y}' width='1' height='1' fill='${col}'/>`;
-    } else if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => cells.has(`${x + dx},${y + dy}`))) {
-      rects += `<rect x='${x}' y='${y}' width='1' height='1' fill='#000'/>`;
-    }
-  }
-  return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 8' shape-rendering='crispEdges'>${rects}</svg>`)}`;
-}
-const HEART_FULL = heartSVG(true), HEART_EMPTY = heartSVG(false);
-
-function renderHearts(cur, max = 3, changed = -1, kind = '') {
-  const h = $('hearts');
-  h.innerHTML = '';
-  for (let i = 0; i < max; i++) {
-    const img = document.createElement('img');
-    img.className = 'heart' + (i === changed ? ' ' + kind : '') + (cur === 1 && i === 0 ? ' beat' : '');
-    img.src = i < cur ? HEART_FULL : HEART_EMPTY;
-    img.alt = '';
-    h.appendChild(img);
-  }
-  $('danger').classList.toggle('on', cur === 1 && $('game').classList.contains('active'));
-}
-
 function bump(el) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
 
 function countUp(el, from, to, dur = 700, onStep) {
@@ -405,7 +406,8 @@ const xpNeeded = (lvl) => 80 + lvl * 40;
 function updateTopbar() {
   $('lvlNum').textContent = save.level;
   $('xpLevel').textContent = save.level;
-  $('playerName').textContent = save.name;
+  $('playerName').textContent = displayName();
+  $('lvlBtn').classList.toggle('signed-in', !!cloud.user);
   $('xpFill').style.width = (save.xp / xpNeeded(save.level)) * 100 + '%';
   $('emeraldNum').textContent = fmtNum(save.emeralds);
   const st = currentStreak();
@@ -479,18 +481,19 @@ const ACHS = [
   { id: 'netherite', i: '🟪', n: 'One in a Blockillion', d: 'Find a Netherite answer', t: () => save.tiers.netherite > 0 },
   { id: 'collector', i: '🧺', n: 'Ore Collector', d: 'Find every rarity tier', t: () => Object.values(save.tiers).every((v) => v > 0) },
   { id: 'quests', i: '📜', n: 'Quest Master', d: 'Complete 10 daily quests', t: () => save.questsDone >= 10 },
-  { id: 'totem', i: '🗿', n: 'Not Today!', d: 'Get saved by a Totem of Undying', t: (c) => c.totem },
+  { id: 'clutch', i: '⏱️', n: 'Clutch!', d: 'Answer with under 3 seconds left', t: (c) => c.clutch },
   { id: 'combo3', i: '🔥', n: 'On a Roll', d: 'Reach a 3x combo', t: (c) => c.combo >= 3 },
   { id: 'combo5', i: '☄️', n: 'Unstoppable', d: 'Reach a 5x combo', t: (c) => c.combo >= 5 },
   { id: 'dig1', i: '🕳️', n: 'Breaking Ground', d: 'Finish Dig 1', t: () => save.unlocked >= 2 },
   { id: 'dig10', i: '🪨', n: 'Going Deeper', d: 'Reach Dig 10', t: () => save.unlocked >= 10 },
-  { id: 'dig25', i: '⬛', n: 'Deepslate Diver', d: 'Reach Dig 25', t: () => save.unlocked >= 25 },
+  { id: 'dig25', i: '🧊', n: 'Ice Breaker', d: 'Reach the Ice Caves (Dig 26)', t: () => save.unlocked >= 26 },
   { id: 'dig50', i: '🔥', n: 'Hot Stuff', d: 'Reach the Nether (Dig 46)', t: () => save.unlocked >= 46 },
   { id: 'dig100', i: '🌌', n: 'Into the Void', d: 'Reach Dig 100', t: () => save.unlocked >= 100 },
   { id: 'boss', i: '⚡', n: 'Boss Breaker', d: 'Clear a Boss Dig', t: () => save.bossClears > 0 },
   { id: 'stars3', i: '⭐', n: 'Three Star Miner', d: 'Get 3 stars on a dig', t: () => Object.values(save.digs).some((d) => d.stars >= 3) },
   { id: 'stars30', i: '🌟', n: 'Star Collector', d: 'Collect 30 stars', t: () => totalStars() >= 30 },
-  { id: 'flawless', i: '❤️', n: 'Flawless', d: 'Finish a dig with all 3 hearts', t: (c) => c.flawless },
+  { id: 'perfect', i: '💯', n: 'Perfect Dig', d: 'Answer all 7 prompts in a dig', t: (c) => c.perfect },
+  { id: 'named', i: '🪪', n: 'That\'s Me!', d: 'Log in and claim a username', t: () => !!(cloud.profile && cloud.profile.username) },
   { id: 's600', i: '🧠', n: 'Netherite Brain', d: 'Score 600+ in a dig', t: () => save.bestDig >= 600 },
   { id: 'streak3', i: '📆', n: 'Habit Forming', d: 'Reach a 3-day streak', t: () => save.maxStreak >= 3 },
   { id: 'streak7', i: '🗓️', n: 'Dedicated', d: 'Reach a 7-day streak', t: () => save.maxStreak >= 7 },
@@ -501,7 +504,7 @@ const ACHS = [
   { id: 'lvl25', i: '👑', n: 'Elder Miner', d: 'Reach level 25', t: () => save.level >= 25 },
   { id: 'rich', i: '💰', n: 'Emerald Hoarder', d: 'Earn 1,000 emeralds total', t: () => save.totalEmeralds >= 1000 },
   { id: 'explorer', i: '🧭', n: 'Explorer', d: 'Unlock a new world', t: () => save.worlds.length >= 2 },
-  { id: 'allworlds', i: '🌍', n: 'World Hopper', d: 'Unlock every world', t: () => save.worlds.length >= 6 },
+  { id: 'allworlds', i: '🌍', n: 'World Hopper', d: 'Unlock every world', t: () => save.worlds.length >= 10 },
 ];
 function checkAch(ctx = {}) {
   for (const a of ACHS) {
@@ -525,7 +528,7 @@ let G = null;
 let lastFrame = performance.now();
 
 function newRun(n) {
-  return { n, answers: [], hearts: 3, score: 0 };
+  return { n, answers: [], score: 0 };
 }
 
 async function startDig(n) {
@@ -538,18 +541,17 @@ async function startDig(n) {
   persist();
   const cats = digCategories(n);
   G = {
-    mode: 'dig', n, cats, i: run.answers.length, hearts: run.hearts, score: run.score, answers: run.answers,
+    mode: 'dig', n, cats, i: run.answers.length, score: run.score, answers: run.answers,
     combo: 0, usedKeys: new Set(run.answers.map((a) => a.cat + ':' + a.name)), boss: isBoss(n),
     replay: !!save.digs[n], record: !save.digs[n],
   };
   showScreen('game');
   $('score').textContent = G.score;
-  renderHearts(G.hearts);
   renderSlots();
   updateCombo();
   $('card').style.display = 'none';
   $('reveal').classList.remove('on');
-  if (G.hearts <= 0 || G.i >= 7) { finishDig(); return; }
+  if (G.i >= 7) { finishDig(); return; }
   await digIntro(n);
   if (G && G.mode === 'dig' && G.n === n) nextQuestion();
 }
@@ -571,10 +573,9 @@ async function digIntro(n) {
 
 function startEndless() {
   sfx.unlock();
-  G = { mode: 'endless', i: 0, hearts: 3, score: 0, answers: [], combo: 0, count: 0, recent: [], usedKeys: new Set(), record: true };
+  G = { mode: 'endless', i: 0, score: 0, answers: [], combo: 0, count: 0, recent: [], usedKeys: new Set(), record: true };
   showScreen('game');
   $('score').textContent = 0;
-  renderHearts(3);
   renderSlots();
   updateCombo();
   nextQuestion();
@@ -660,18 +661,27 @@ function nextQuestion() {
   $('mineBtn').disabled = false;
   setTimeout(() => inp.focus({ preventScroll: true }), 300);
   renderSlots();
-  renderHearts(G.hearts);
   refreshLive(G.cat);
   G.spyUsed = false;
   renderHotbar();
-  const timer = $('timer');
-  if (G.mode === 'endless') {
-    G.timeMax = Math.max(9, 20 - Math.floor(G.count / 4));
-    G.timeLeft = G.timeMax;
-    G.lastTick = Math.ceil(G.timeLeft);
-    G.qStart = performance.now();
-    timer.classList.add('on');
-  } else timer.classList.remove('on');
+  $('skipBtn').style.display = G.mode === 'dig' ? '' : 'none';
+  $('quitBtn').textContent = G.mode === 'endless' ? 'End run' : 'Quit to menu';
+  // Every prompt gets the same 25-second timer.
+  G.timeMax = QTIME;
+  G.timeLeft = QTIME;
+  G.lastTick = QTIME;
+  G.qStart = performance.now();
+  $('timer').classList.add('on');
+  renderClock(QTIME, 1);
+}
+
+const QTIME = 25;
+function renderClock(sec, p) {
+  const c = $('clock');
+  c.style.setProperty('--p', clamp(p, 0, 1));
+  $('clockNum').textContent = Math.max(0, Math.ceil(sec));
+  c.classList.toggle('low', sec <= 5);
+  c.classList.toggle('mid', sec > 5 && sec <= 10);
 }
 
 function setFeedback(text, cls = '') {
@@ -696,7 +706,11 @@ async function onSubmit(e) {
     if (G.wrongTried.has(k)) { setFeedback('Already tried that!', 'info'); shakeCard(); return; }
     G.wrongTried.add(k);
     const real = globalName(val);
-    wrong(real ? `"${real}" exists, but it doesn't fit this prompt!` : `"${val}"? Never heard of it!`);
+    const goal = promptGoal(G.cat.prompt);
+    if (real) {
+      const kind = /^[aeiou]/i.test(real.kind) ? 'an ' + real.kind : 'a ' + real.kind;
+      wrong(`${real.typo ? `Did you mean ${real.name}? ` : ''}${real.name} is ${kind} in Minecraft, but it isn't ${goal}.`);
+    } else wrong(`"${val}" isn't in Minecraft. Check the spelling?`);
   }
 }
 
@@ -707,52 +721,56 @@ function shakeCard() {
 
 function saveRun() {
   if (G.mode !== 'dig') return;
-  save.run = { n: G.n, answers: G.answers, hearts: G.hearts, score: G.score };
+  save.run = { n: G.n, answers: G.answers, score: G.score };
   persist();
 }
 
-function wrong(msg, timeout = false) {
+// A wrong guess costs nothing but time: keep guessing until the clock runs out.
+function wrong(msg) {
   sfx.wrong();
   shakeCard();
-  setFeedback(msg);
-  G.hearts--;
+  setFeedback('✗ ' + msg);
   G.combo = 0;
   updateCombo();
-  renderHearts(G.hearts, 3, G.hearts, 'lost');
-  world && world.pulse('#ff2020', 0.7);
-  world && world.quake(0.6);
+  world && world.pulse('#ff2020', 0.4);
   const [x, y] = centerOf($('answer'));
-  burst(x, y, ['#e3242b', '#ff6060', '#7a1010'], 14, { speed: 5, size: 6, life: 40 });
-  if (G.hearts <= 0) tryTotem();
-  saveRun();
+  burst(x, y, ['#e3242b', '#ff6060', '#7a1010'], 10, { speed: 4, size: 5, life: 35 });
   $('answer').select();
-  if (G.hearts <= 0) {
-    G.busy = true;
-    $('answer').disabled = true;
-    setTimeout(() => (G.mode === 'dig' ? finishDig() : finishEndless()), 1300);
-  } else if (timeout) {
-    G.busy = true;
-    setTimeout(() => { if (G && G.mode === 'endless') nextQuestion(); }, 1600);
+}
+
+function timeUp() {
+  G.busy = true;
+  $('answer').disabled = true;
+  $('mineBtn').disabled = true;
+  renderClock(0, 0);
+  sfx.wrong();
+  shakeCard();
+  world && world.pulse('#ff2020', 0.8);
+  world && world.quake(0.7);
+  const open = G.cat.entries.filter((e) => !G.usedKeys.has(G.cat.id + ':' + e.name));
+  const ex = [G.cat.top, G.cat.rarest].filter((e) => open.includes(e)).map((e) => e.name);
+  setFeedback(`⏰ Time's up!${ex.length ? ` You could have said ${ex.join(' or ')}.` : ''}`);
+  G.combo = 0;
+  updateCombo();
+  if (G.mode === 'dig') {
+    G.answers.push({ cat: G.cat.id, prompt: G.cat.prompt, name: '⏰', tier: null, pts: 0, share: 0 });
+    G.i++;
+    saveRun();
+    setTimeout(() => { if (G && G.mode === 'dig') (G.i >= 7 ? finishDig() : nextQuestion()); }, 2000);
+  } else {
+    setTimeout(() => { if (G && G.mode === 'endless') finishEndless(); }, 2000);
   }
 }
 
 function skip() {
-  if (!G || G.busy) return;
+  if (!G || G.busy || G.mode !== 'dig') return;
   sfx.click();
   G.combo = 0;
   updateCombo();
-  if (G.mode === 'dig') {
-    G.answers.push({ cat: G.cat.id, prompt: G.cat.prompt, name: '—', tier: null, pts: 0, share: 0 });
-    G.i++;
-    saveRun();
-    if (G.i >= 7) finishDig(); else nextQuestion();
-  } else {
-    G.hearts--;
-    renderHearts(G.hearts, 3, G.hearts, 'lost');
-    sfx.wrong();
-    if (G.hearts <= 0) tryTotem();
-    if (G.hearts <= 0) finishEndless(); else nextQuestion();
-  }
+  G.answers.push({ cat: G.cat.id, prompt: G.cat.prompt, name: '—', tier: null, pts: 0, share: 0 });
+  G.i++;
+  saveRun();
+  if (G.i >= 7) finishDig(); else nextQuestion();
 }
 
 // Work out rarity: live data when the prompt has enough answers, otherwise the estimate.
@@ -793,6 +811,7 @@ const slugName = (n) => n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|
 
 async function correct(entry) {
   G.busy = true;
+  G.answeredAt = performance.now();
   $('answer').disabled = true;
   $('mineBtn').disabled = true;
   // Count the answer on the live board while the mining animation plays.
@@ -833,11 +852,12 @@ async function correct(entry) {
   const tIdx = TIERS.indexOf(tier);
   G.combo = tIdx >= 2 ? G.combo + 1 : 0;
   const mult = comboMult();
-  let pts = tier.pts, speedBonus = 0, fast = false;
+  let pts = tier.pts;
+  const elapsed = (G.answeredAt - G.qStart) / 1000;
+  const left = G.timeMax - elapsed;
+  const speedBonus = Math.round(clamp(1 - elapsed / G.timeMax, 0, 1) * 25);
+  const fast = elapsed <= 3, clutch = left < 3;
   if (G.mode === 'endless') {
-    const elapsed = (performance.now() - G.qStart) / 1000;
-    speedBonus = Math.round(clamp(1 - elapsed / G.timeMax, 0, 1) * 25);
-    fast = elapsed <= 3;
     pts = Math.round(pts * mult) + speedBonus;
     G.count++;
   }
@@ -886,6 +906,7 @@ async function correct(entry) {
   questEvent('answer', 1);
   questEvent('tier', tIdx);
   questEvent('combo', G.combo);
+  if (elapsed <= 5) questEvent('fast', 1);
   await sleep(150);
   const ptsEl = $('pts');
   ptsEl.textContent = '+0';
@@ -895,7 +916,7 @@ async function correct(entry) {
   bump($('score').parentElement);
   updateCombo();
   if (G.combo >= 2) { sfx.combo(G.combo); floater(`COMBO x${G.combo}!`, cx, cy - 90, '#ff9a2e', 20); }
-  if (speedBonus > 0) floater(`+${speedBonus} SPEED`, cx + 90, cy - 40, '#4ef2e6', 14);
+  if (speedBonus > 0) floater(`+${speedBonus} SPEED${G.mode === 'dig' ? ' XP' : ''}`, cx + 90, cy - 40, '#4ef2e6', 14);
 
   const xpGain = Math.round((tier.pts + speedBonus) * mult);
   homing(cx, cy, $('xpFill').parentElement, '#b5ff5a', clamp(Math.round(xpGain / 8), 3, 16), (i) => sfx.orb(i));
@@ -916,17 +937,9 @@ async function correct(entry) {
   $('nextBtn').textContent = G.mode === 'dig' && G.i >= 7 ? 'RESULTS ▶' : 'NEXT ▶';
   $('nextBtn').classList.add('show');
   $('nextBtn').focus({ preventScroll: true });
-  if (G.mode === 'endless') {
-    renderSlots();
-    if (G.count % 5 === 0 && G.hearts < 3) {
-      G.hearts++;
-      renderHearts(G.hearts, 3, G.hearts - 1, 'gain');
-      floater('+1 ❤', ...centerOf($('hearts')), '#ff6060', 16);
-      sfx.levelUp();
-    }
-  }
+  if (G.mode === 'endless') renderSlots();
   G.readyNext = true;
-  checkAch({ combo: G.combo, endlessCount: G.mode === 'endless' ? G.count : 0, fast: G.mode === 'endless' && fast });
+  checkAch({ combo: G.combo, endlessCount: G.mode === 'endless' ? G.count : 0, fast, clutch });
 }
 
 function hexA(hex, a) {
@@ -958,7 +971,8 @@ let lastResult = null;
 
 function finishDig() {
   const n = G.n;
-  const passed = G.hearts > 0;
+  const passed = G.answers.some((a) => a.tier);
+  const perfect = G.answers.length >= 7 && G.answers.every((a) => a.tier);
   while (G.answers.length < 7) {
     const c = G.cats[G.answers.length];
     G.answers.push({ cat: c, prompt: CAT[c].prompt, name: '—', tier: null, pts: 0, share: 0 });
@@ -981,11 +995,11 @@ function finishDig() {
     streakUp = bumpStreak();
     questEvent('dig', 1);
     questEvent('score', G.score);
-    if (G.hearts === 3) questEvent('flawless', 1);
+    if (perfect) questEvent('perfect', 1);
   }
   persist();
-  lastResult = { mode: 'dig', n, score: G.score, answers: G.answers, hearts: Math.max(0, G.hearts), passed, stars, firstClear, newBest, record: G.record };
-  if (passed) checkAch({ flawless: G.hearts === 3 });
+  lastResult = { mode: 'dig', n, score: G.score, answers: G.answers, passed, stars, firstClear, newBest, record: G.record };
+  if (passed) checkAch({ perfect });
   updateTopbar();
   if (streakUp && save.streak > 1) setTimeout(() => { toast('🔥', 'Streak extended!', `${save.streak} days in a row`); bump($('streakPill')); }, 1800);
   showResults();
@@ -1055,11 +1069,11 @@ function showResults() {
   countUp($('resScore'), 0, R.score, 1400, (v) => { if (v % 25 === 0) sfx.orb(Math.floor(v / 25)); });
   if (R.mode === 'dig') {
     const L = layerFor(R.n);
-    $('resTitle').textContent = R.passed ? `${isBoss(R.n) ? '⚡ BOSS ' : ''}DIG #${R.n} COMPLETE!` : `💥 DIG #${R.n} COLLAPSED!`;
+    $('resTitle').textContent = R.passed ? `${isBoss(R.n) ? '⚡ BOSS ' : ''}DIG #${R.n} COMPLETE!` : `💥 DIG #${R.n} FAILED`;
     $('resTitle').style.color = R.passed ? '' : '#ff6060';
     $('resMax').textContent = '/700';
     const [, rankName, rankColor] = rankFor(R.score);
-    $('resRank').textContent = R.passed ? rankName + (R.newBest && !R.firstClear ? ' · NEW BEST!' : '') : 'Out of hearts. Try again!';
+    $('resRank').textContent = R.passed ? rankName + (R.newBest && !R.firstClear ? ' · NEW BEST!' : '') : 'Find at least one answer to clear a dig';
     $('resRank').style.color = R.passed ? rankColor : '#ff9a9a';
     renderStars(R.stars);
     renderResRow(R.answers);
@@ -1160,10 +1174,9 @@ async function share() {
     text = `♾️ Blockillion Endless: ${R.score} pts (${R.count} mined)\n${blocks}\nCan you beat it? ${url}`;
   } else {
     const stars = '⭐'.repeat(R.stars);
-    const hearts = '❤️'.repeat(R.hearts) + '🖤'.repeat(3 - R.hearts);
     const nether = R.answers.some((a) => a.tier === 'netherite');
     const beat = $('resBeat').textContent.match(/(\d+)%/);
-    text = `⛏️ Blockillion Dig #${R.n} ${stars}\n${R.score}/700 ${blocks}\n${hearts}${beat ? ` · beat ${beat[1]}% of players` : ''}${nether ? '\n🟪 Found a One in a Blockillion answer!' : ''}\n${url}`;
+    text = `⛏️ Blockillion Dig #${R.n} ${stars}\n${R.score}/700 ${blocks}\n${beat ? `Beat ${beat[1]}% of players` : ''}${nether ? '\n🟪 Found a One in a Blockillion answer!' : ''}\n${url}`;
   }
   try {
     if (navigator.share && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)) await navigator.share({ text });
@@ -1209,8 +1222,8 @@ function updateMenu() {
   const run = save.run && save.run.n === n && save.run.answers.length ? save.run : null;
   const L = layerFor(n);
   $('digBtnTitle').textContent = run ? `Continue Dig #${n}` : `${isBoss(n) ? '⚡ Boss ' : ''}Dig #${n}`;
-  $('digSub').textContent = run ? `${run.answers.length}/7 done · ${'❤'.repeat(run.hearts)}` : `${L.name} · ⭐ ${totalStars()} stars collected`;
-  $('endlessSub').textContent = `Beat the clock · Best: ${save.endlessBest}`;
+  $('digSub').textContent = run ? `${run.answers.length}/7 done · ${run.score} pts` : `${L.name} · ⭐ ${totalStars()} stars collected`;
+  $('endlessSub').textContent = `One miss on the clock and it's over · Best: ${save.endlessBest}`;
   updateTopbar();
 }
 
@@ -1325,13 +1338,18 @@ async function renderShop() {
     const owned = save.worlds.includes(id);
     const item = document.createElement('div');
     item.className = 'shop-item' + (save.world === id ? ' equipped' : '') + (owned ? '' : ' locked');
-    const cubeTex = { overworld: { top: 'grass_top', side: 'grass_side', bottom: 'dirt' }, sunset: 'sand', cherry: 'cherry_leaves', snowy: { top: 'snow', side: 'snow_side', bottom: 'dirt' }, nether: { top: 'nylium_top', side: 'nylium_side', bottom: 'netherrack' }, end: 'endstone' }[id];
+    const cubeTex = {
+      overworld: { top: 'grass_top', side: 'grass_side', bottom: 'dirt' }, sunset: 'sand', cherry: 'cherry_leaves', snowy: { top: 'snow', side: 'snow_side', bottom: 'dirt' },
+      nether: { top: 'nylium_top', side: 'nylium_side', bottom: 'netherrack' }, end: 'endstone', dappled: 'poplar_orange',
+      pale: { top: 'pale_moss', side: 'pale_moss_side', bottom: 'dirt' }, icecaves: 'packed_ice', sulfur: { top: 'sulfur', side: 'cinnabar', bottom: 'sulfur' },
+    }[id] || t.icon;
     const cube = document.createElement('div');
     cube.className = 'cube-wrap';
     cube.appendChild(makeCube(56, cubeTex, 'spin'));
     const name = document.createElement('div');
     name.className = 'name';
     name.textContent = t.name;
+    if (t.isNew) { const nb = document.createElement('span'); nb.className = 'new-badge'; nb.textContent = 'NEW'; name.appendChild(nb); }
     const btn = document.createElement('button');
     btn.className = 'mc-btn' + (owned ? '' : ' primary');
     if (save.world === id) { btn.textContent = '✓ Equipped'; btn.disabled = true; }
@@ -1398,7 +1416,7 @@ function renderHotbar() {
     const n = save.items[id] || 0;
     const b = document.createElement('button');
     b.className = 'hslot' + (n ? '' : ' empty');
-    const usable = n > 0 && inGame && ((id === 'spyglass' && !G.spyUsed) || (id === 'clock' && G.mode === 'endless'));
+    const usable = n > 0 && inGame && ((id === 'spyglass' && !G.spyUsed) || id === 'clock');
     if (usable) b.classList.add('usable');
     b.innerHTML = `<span class="k">${it.key}</span><img src="${itemIcon(id)}" alt="${it.name}">${n ? `<span class="n">${n}</span>` : ''}<span class="hint-tip">${it.name}: ${it.desc}</span>`;
     b.onclick = () => useItem(id, b);
@@ -1419,7 +1437,6 @@ function useItem(id, el) {
   const n = save.items[id] || 0;
   const inGame = G && $('game').classList.contains('active') && !G.busy;
   if (!n) { toast('🛒', 'Out of ' + ITEMS[id].name, 'Buy more in the Shop'); sfx.wrong(); return; }
-  if (id === 'totem') { toast('🗿', 'Totem of Undying', 'Works by itself when you lose your last heart'); return; }
   if (!inGame) { toast('🎒', ITEMS[id].name, 'Use it while answering a prompt'); return; }
   if (id === 'spyglass') {
     if (G.spyUsed) return;
@@ -1430,9 +1447,8 @@ function useItem(id, el) {
     G.spyUsed = true;
     questEvent('spyglass', 1);
   } else if (id === 'clock') {
-    if (G.mode !== 'endless') { toast('⏰', 'Clock', 'Only works in Endless Mine'); return; }
     G.qStart += 10000;
-    floater('+10s', ...centerOf($('timer')), '#ffd83d', 22);
+    floater('+10s', ...centerOf($('clock')), '#ffd83d', 24);
   }
   save.items[id] = n - 1;
   persist();
@@ -1441,26 +1457,6 @@ function useItem(id, el) {
   burst(x, y, ['#ffffff', '#f2c22e', '#9fd7ff'], 14, { speed: 5, size: 5, life: 30 });
   renderHotbar();
   $('answer').focus({ preventScroll: true });
-}
-
-// Totem of Undying: cancels the hit that would end the run.
-function tryTotem() {
-  if (!save.items.totem) return false;
-  save.items.totem--;
-  G.hearts = 1;
-  persist();
-  const img = document.createElement('img');
-  img.className = 'totem-pop';
-  img.src = itemIcon('totem');
-  document.body.appendChild(img);
-  setTimeout(() => img.remove(), 1700);
-  burst(innerWidth / 2, innerHeight * 0.45, ['#f2c22e', '#3dff6e', '#ffe680', '#7dff5a'], 90, { speed: 11, size: 8, life: 70, up: 4 });
-  sfx.fanfare();
-  world && world.pulse('#f2c22e', 1);
-  setTimeout(() => { renderHearts(G.hearts, 3, 0, 'gain'); setFeedback('🗿 Totem of Undying saved you!', 'ok'); }, 60);
-  checkAch({ totem: true });
-  renderHotbar();
-  return true;
 }
 
 // ---------------------------------------------------------------- daily quests
@@ -1475,7 +1471,8 @@ const QUEST_POOL = [
   { id: 'dig3', i: '🕳️', t: 'Clear 3 digs', goal: 3, ev: 'dig', r: 70 },
   { id: 'combo3', i: '🔥', t: 'Reach a 3x combo', goal: 3, ev: 'combo', max: true, r: 50 },
   { id: 's400', i: '🏅', t: 'Score 400+ in a dig', goal: 400, ev: 'score', max: true, r: 60 },
-  { id: 'flaw', i: '❤️', t: 'Clear a dig without losing a heart', goal: 1, ev: 'flawless', r: 60 },
+  { id: 'perf', i: '💯', t: 'Answer all 7 prompts in one dig', goal: 1, ev: 'perfect', r: 60 },
+  { id: 'fast3', i: '⚡', t: 'Answer 3 prompts within 5 seconds', goal: 3, ev: 'fast', r: 40 },
   { id: 'end8', i: '♾️', t: 'Mine 8 answers in one Endless run', goal: 8, ev: 'endless', max: true, r: 50 },
   { id: 'spy', i: '🔭', t: 'Use a Spyglass', goal: 1, ev: 'spyglass', r: 20 },
 ];
@@ -1539,7 +1536,7 @@ function renderQuests() {
       if (save.quests.list.every((x) => x.claimed) && !save.quests.bonus) {
         save.quests.bonus = true;
         persist();
-        setTimeout(() => { toast('🎁', 'All quests done! Bonus', '+100 emeralds & a Totem'); confetti(120); sfx.fanfare(); addEmeralds(100); save.items.totem++; persist(); renderHotbar(); }, 900);
+        setTimeout(() => { toast('🎁', 'All quests done! Bonus', '+100 emeralds & 2 Clocks'); confetti(120); sfx.fanfare(); addEmeralds(100); save.items.clock = (save.items.clock || 0) + 2; persist(); renderHotbar(); }, 900);
       }
       checkAch();
       renderQuests();
@@ -1551,8 +1548,237 @@ function renderQuests() {
   const now = new Date();
   const mid = new Date(now); mid.setHours(24, 0, 0, 0);
   const h = Math.floor((mid - now) / 3600000), m = Math.floor(((mid - now) % 3600000) / 60000);
-  $('questFoot').textContent = save.quests.bonus ? `🎁 Bonus claimed! New quests in ${h}h ${m}m` : `Finish all 3 for a bonus +100 emeralds & a Totem · New quests in ${h}h ${m}m`;
+  $('questFoot').textContent = save.quests.bonus ? `🎁 Bonus claimed! New quests in ${h}h ${m}m` : `Finish all 3 for a bonus +100 emeralds & 2 Clocks · New quests in ${h}h ${m}m`;
 }
+
+// ---------------------------------------------------------------- accounts, cloud sync & leaderboard
+// Guests play with a random name. Logging in (Google or Discord, from the profile)
+// unlocks a unique username, cloud saves across devices and the leaderboard.
+function displayName() { return (cloud.profile && cloud.profile.username) || save.name; }
+function cloudStats() {
+  return {
+    level: save.level, stars: totalStars(), deepest_dig: save.unlocked, endless_best: save.endlessBest,
+    total_score: save.totalScore, answers: save.answers, head_seed: save.pid % 2147483647,
+  };
+}
+
+// Combine two saves. The newer one wins for spendable things (emeralds, items, worlds equipped),
+// and progress that only ever grows (digs, stars, achievements, bests) keeps the best of both.
+function mergeSaves(local, remote) {
+  const newer = (remote.updatedAt || 0) >= (local.updatedAt || 0) ? remote : local;
+  const older = newer === remote ? local : remote;
+  const m = JSON.parse(JSON.stringify(newer));
+  const max = (k) => { m[k] = Math.max(local[k] || 0, remote[k] || 0); };
+  ['unlocked', 'endlessBest', 'endlessBestCount', 'bestDig', 'maxStreak', 'answers', 'played', 'totalScore', 'questsDone', 'bossClears', 'totalEmeralds'].forEach(max);
+  m.digs = { ...older.digs };
+  for (const [n, d] of Object.entries(newer.digs || {})) {
+    const o = m.digs[n];
+    m.digs[n] = o ? { best: Math.max(o.best, d.best), stars: Math.max(o.stars, d.stars) } : d;
+  }
+  m.tiers = { ...newer.tiers };
+  for (const k of Object.keys(older.tiers || {})) m.tiers[k] = Math.max(m.tiers[k] || 0, older.tiers[k] || 0);
+  m.ach = { ...older.ach, ...newer.ach };
+  m.worlds = [...new Set([...(newer.worlds || []), ...(older.worlds || [])])];
+  if ((older.level || 1) > (m.level || 1) || (older.level === m.level && older.xp > m.xp)) { m.level = older.level; m.xp = older.xp; }
+  m.seenHow = !!(local.seenHow || remote.seenHow);
+  // The account keeps its own head and random name.
+  m.pid = remote.pid; m.name = remote.name;
+  return m;
+}
+
+let syncedUser = null;
+async function syncFromCloud() {
+  syncReady = false;
+  setSyncState('Syncing…');
+  const remote = await cloud.loadSave();
+  if (remote && remote.data && remote.data.pid) {
+    const r = Object.assign(defaultSave(), remote.data);
+    const guestProgress = !save.owner && (save.answers > 0 || save.unlocked > 1);
+    save = save.owner && save.owner !== cloud.user.id ? r : mergeSaves(save, r);
+    if (guestProgress) toast('☁️', 'Progress merged', 'Your guest progress was added to your account');
+  } else if (cloud.setupMissing) {
+    setSyncState('Cloud saves are not set up yet');
+    return;
+  }
+  save.owner = cloud.user.id;
+  syncReady = true;
+  persist();
+  cloud.flush();
+  setSyncState('☁️ Progress saved to your account');
+  refreshAll();
+}
+
+function refreshAll() {
+  drawHead($('headCv'), save.pid);
+  if (world && world.themeId !== save.world) world.setTheme(save.world, 1337 + hashStr(save.world));
+  ensureQuests();
+  if ($('menu').classList.contains('active')) { buildLogo(); updateMenu(); } else updateTopbar();
+  if ($('profileModal').classList.contains('open')) renderProfile();
+}
+
+cloud.onChange(async () => {
+  if (cloud.user && syncedUser !== cloud.user.id) {
+    syncedUser = cloud.user.id;
+    await syncFromCloud();
+    if (cloud.profile && !cloud.profile.username) { renderProfile(); openModal('profileModal', true); }
+    checkAch();
+  } else if (!cloud.user && syncedUser) {
+    // Logged out: the progress is safe in the cloud, so this device goes back to a fresh guest.
+    syncedUser = null;
+    syncReady = false;
+    save = defaultSave();
+    save.name = randomName(save.pid);
+    persist();
+    ensureQuests();
+    refreshAll();
+    toast('👋', 'Logged out', 'Your progress is saved to your account');
+  }
+  updateTopbar();
+  if ($('profileModal').classList.contains('open')) renderProfile();
+});
+
+function setSyncState(text) { const el = $('profSync'); if (el) el.textContent = text; }
+
+const PROVIDER_NAME = { google: 'Google', discord: 'Discord' };
+function renderProfile() {
+  drawHead($('profHead'), save.pid);
+  $('profName').textContent = displayName();
+  $('profLevel').textContent = `Level ${save.level} · Dig ${save.unlocked} · ⭐ ${totalStars()}`;
+  const signed = !!cloud.user;
+  $('profGuest').style.display = signed ? 'none' : '';
+  $('profUser').style.display = signed ? '' : 'none';
+  $('logoutBtn').style.display = signed ? '' : 'none';
+  $('profBadge').textContent = signed ? `Logged in with ${PROVIDER_NAME[cloud.provider] || cloud.provider || 'account'}` : 'Guest · random name';
+  $('profBadge').className = 'prof-badge' + (signed ? ' on' : '');
+  if (!cloud.available) {
+    $('loginNote').textContent = 'Login is unavailable right now. You can still play as a guest.';
+  } else if (cloud.lastError) {
+    $('loginNote').textContent = 'Login failed: ' + cloud.lastError;
+  } else $('loginNote').textContent = '';
+  if (!signed) return;
+  const p = cloud.profile;
+  const inp = $('unameInput');
+  const lockUntil = cloud.nextChangeDate();
+  if (cloud.setupMissing) {
+    $('unameMsg').textContent = 'Usernames aren\'t set up on the server yet. Your progress still saves on this device.';
+    $('unameMsg').className = 'uname-msg bad';
+    inp.disabled = true; $('unameSave').disabled = true;
+    return;
+  }
+  if (document.activeElement !== inp) inp.value = (p && p.username) || save.name.replace(/[^A-Za-z0-9_]/g, '').slice(0, 16);
+  inp.disabled = !!lockUntil;
+  $('unameSave').disabled = !!lockUntil;
+  $('unameSave').textContent = p && p.username ? 'Change' : 'Claim';
+  $('unameTitle').textContent = p && p.username ? 'Your username' : 'Claim your username';
+  if (lockUntil) {
+    $('unameMsg').textContent = `🔒 You can change it again on ${lockUntil.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}.`;
+    $('unameMsg').className = 'uname-msg';
+  } else if (!p || !p.username) {
+    $('unameMsg').textContent = 'Pick a name for the leaderboard. Nobody else can use it while it\'s yours.';
+    $('unameMsg').className = 'uname-msg';
+  } else {
+    $('unameMsg').textContent = 'You can change your username now. After that, it locks for 50 days.';
+    $('unameMsg').className = 'uname-msg';
+  }
+}
+
+let nameCheckTimer = null;
+$('unameInput').addEventListener('input', () => {
+  const v = $('unameInput').value.trim();
+  const msg = $('unameMsg');
+  clearTimeout(nameCheckTimer);
+  if (!cloud.validName(v)) { msg.textContent = '3-16 letters, numbers or _ only'; msg.className = 'uname-msg bad'; return; }
+  if (cloud.profile && cloud.profile.username && v.toLowerCase() === cloud.profile.username.toLowerCase()) { msg.textContent = 'That\'s your current name'; msg.className = 'uname-msg'; return; }
+  msg.textContent = 'Checking…'; msg.className = 'uname-msg';
+  nameCheckTimer = setTimeout(async () => {
+    const ok = await cloud.isAvailable(v);
+    if ($('unameInput').value.trim() !== v) return;
+    msg.textContent = ok === null ? 'Could not check right now' : ok ? `✓ ${v} is available` : `✗ ${v} is taken`;
+    msg.className = 'uname-msg ' + (ok ? 'good' : 'bad');
+  }, 350);
+});
+$('unameForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const v = $('unameInput').value.trim();
+  const had = cloud.profile && cloud.profile.username;
+  if (had && v === had) return;
+  if (had && v.toLowerCase() !== had.toLowerCase() && !confirm(`Change your username to "${v}"? You won't be able to change it again for 50 days, and "${had}" becomes free for anyone to take.`)) return;
+  $('unameSave').disabled = true;
+  try {
+    await cloud.setUsername(v);
+    sfx.achievement();
+    toast('🪪', had ? 'Username changed' : 'Username claimed!', v);
+    cloud.queuePush(save, cloudStats());
+    checkAch();
+  } catch (err) {
+    $('unameMsg').textContent = err.message;
+    $('unameMsg').className = 'uname-msg bad';
+    sfx.wrong();
+  }
+  $('unameSave').disabled = false;
+  renderProfile();
+  updateTopbar();
+});
+$('googleBtn').onclick = async () => { sfx.click(); try { await cloud.signIn('google'); } catch (e) { $('loginNote').textContent = e.message; } };
+$('discordBtn').onclick = async () => { sfx.click(); try { await cloud.signIn('discord'); } catch (e) { $('loginNote').textContent = e.message; } };
+$('logoutBtn').onclick = async () => { sfx.click(); if (confirm('Log out? Your progress stays saved in your account.')) { await cloud.signOut(); closeModals(); } };
+$('profStatsBtn').onclick = () => { closeModals(); renderStats(); openModal('statsModal'); };
+$('profLbBtn').onclick = () => { closeModals(); openLeaderboard(); };
+
+const LB_COLS = {
+  level: { col: 'level', label: 'Level', fmt: (r) => `Lv ${fmtNum(r.level)}`, mine: () => save.level },
+  deepest_dig: { col: 'deepest_dig', label: 'Deepest', fmt: (r) => `Dig ${fmtNum(r.deepest_dig)}`, mine: () => save.unlocked },
+  stars: { col: 'stars', label: 'Stars', fmt: (r) => `⭐ ${fmtNum(r.stars)}`, mine: () => totalStars() },
+  endless_best: { col: 'endless_best', label: 'Endless', fmt: (r) => `${fmtNum(r.endless_best)} pts`, mine: () => save.endlessBest },
+};
+let lbTab = 'level';
+function openLeaderboard() { openModal('lbModal'); renderLeaderboard(); }
+async function renderLeaderboard() {
+  const def = LB_COLS[lbTab];
+  document.querySelectorAll('#lbTabs button').forEach((b) => b.classList.toggle('on', b.dataset.col === lbTab));
+  const list = $('lbList');
+  const me = $('lbMe');
+  list.innerHTML = '<div class="lb-empty">Loading…</div>';
+  if (cloud.user && syncReady) await cloud.flush();
+  const rows = cloud.available ? await cloud.leaderboard(def.col) : null;
+  if (LB_COLS[lbTab] !== def) return;
+  if (!rows) {
+    list.innerHTML = `<div class="lb-empty">${cloud.setupMissing ? 'The leaderboard is being set up. Check back soon!' : 'Could not load the leaderboard right now.'}</div>`;
+  } else if (!rows.length) {
+    list.innerHTML = '<div class="lb-empty">Nobody here yet. Log in, claim a username and be #1!</div>';
+  } else {
+    list.innerHTML = '';
+    rows.forEach((r, i) => {
+      const row = document.createElement('div');
+      row.className = 'lb-row' + (cloud.user && r.id === cloud.user.id ? ' me' : '') + (i < 3 ? ' top' + (i + 1) : '');
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 8;
+      drawHead(cv, r.head_seed || 1);
+      row.innerHTML = `<span class="lb-rank">${i < 3 ? ['🥇', '🥈', '🥉'][i] : '#' + (i + 1)}</span>`;
+      row.appendChild(cv);
+      const nm = document.createElement('span');
+      nm.className = 'lb-name';
+      nm.textContent = r.username;
+      row.append(nm);
+      const v = document.createElement('b');
+      v.textContent = def.fmt(r);
+      row.append(v);
+      list.appendChild(row);
+    });
+  }
+  if (!cloud.user) {
+    me.innerHTML = 'Playing as a guest. <button class="linkbtn" id="lbLogin">Log in</button> to get on the leaderboard.';
+    $('lbLogin').onclick = () => { closeModals(); renderProfile(); openModal('profileModal'); };
+  } else if (!cloud.profile || !cloud.profile.username) {
+    me.innerHTML = '<button class="linkbtn" id="lbLogin">Claim a username</button> to appear here.';
+    $('lbLogin').onclick = () => { closeModals(); renderProfile(); openModal('profileModal'); };
+  } else {
+    const rank = await cloud.rankOf(def.col, def.mine());
+    me.textContent = `You: ${cloud.profile.username} · ${def.fmt({ level: save.level, deepest_dig: save.unlocked, stars: totalStars(), endless_best: save.endlessBest })}${rank ? ` · Rank #${fmtNum(rank)}` : ''}`;
+  }
+}
+document.querySelectorAll('#lbTabs button').forEach((b) => { b.onclick = () => { sfx.click(); lbTab = b.dataset.col; renderLeaderboard(); }; });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') cloud.flush(); });
 
 // ---------------------------------------------------------------- events
 $('digBtn').onclick = () => { sfx.click(); startDig(save.unlocked); };
@@ -1563,9 +1789,11 @@ $('shopBtn').onclick = () => { renderItemShop(); renderShop(); openModal('shopMo
 $('statsBtn').onclick = () => { renderStats(); openModal('statsModal'); };
 $('questBtn').onclick = () => { renderQuests(); openModal('questModal'); };
 $('questPill').onclick = () => { renderQuests(); openModal('questModal'); };
-$('lvlBtn').onclick = () => { renderStats(); openModal('statsModal'); };
+$('lvlBtn').onclick = () => { renderProfile(); openModal('profileModal'); };
+$('lbBtn').onclick = () => { sfx.click(); openLeaderboard(); };
 $('emeraldPill').onclick = () => { renderItemShop(); renderShop(); openModal('shopModal'); };
 $('howBtn').onclick = () => openModal('howModal');
+$('howLink').onclick = () => openModal('howModal');
 $('muteBtn').onclick = () => { sfx.toggle(); updateTopbar(); sfx.click(); };
 $('answerForm').addEventListener('submit', onSubmit);
 $('answer').addEventListener('input', () => {
@@ -1611,26 +1839,31 @@ function loop(now) {
   lastFrame = now;
   if (world) world.update(dt, now / 1000);
   tickParticles();
-  if (G && G.mode === 'endless' && !G.busy && $('game').classList.contains('active')) {
+  const playing = G && !G.busy && $('game').classList.contains('active') && !document.querySelector('.modal.open');
+  if (playing) {
     G.timeLeft = G.timeMax - (now - G.qStart) / 1000;
-    const fill = $('timerFill');
     const p = clamp(G.timeLeft / G.timeMax, 0, 1);
+    const fill = $('timerFill');
     fill.style.width = p * 100 + '%';
-    fill.className = 'timer-fill' + (p < 0.25 ? ' low' : p < 0.5 ? ' mid' : '');
+    fill.className = 'timer-fill' + (G.timeLeft <= 5 ? ' low' : G.timeLeft <= 10 ? ' mid' : '');
+    renderClock(G.timeLeft, p);
     const sec = Math.ceil(G.timeLeft);
     if (sec !== G.lastTick && sec <= 5 && sec > 0) sfx.tick(sec <= 3);
     G.lastTick = sec;
-    if (G.timeLeft <= 0) {
-      const ex = G.cat.entries.slice(0, 2).map((e) => e.name).join(' or ');
-      $('answer').disabled = true;
-      wrong(`⏰ Time's up! You could have said ${ex}.`, true);
-    }
+    $('danger').classList.toggle('on', G.timeLeft <= 5);
+    if (G.timeLeft <= 0) { $('danger').classList.remove('on'); timeUp(); }
+  } else if (G && $('game').classList.contains('active') && document.querySelector('.modal.open') && !G.busy) {
+    // Pause the clock while a window is open.
+    G.qStart += (now - (G.lastFrameAt || now));
   }
+  if (!playing) $('danger').classList.remove('on');
+  if (G) G.lastFrameAt = now;
   requestAnimationFrame(loop);
 }
 
 // ---------------------------------------------------------------- boot
-if (!save.name) { save.name = randomName(save.pid); persist(); }
+if (!save.name) { save.name = randomName(save.pid).slice(0, 16); persist(); }
+cloud.init();
 drawHead($('headCv'), save.pid);
 ensureQuests();
 buildLogo();

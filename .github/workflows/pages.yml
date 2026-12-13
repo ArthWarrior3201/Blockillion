@@ -2,7 +2,7 @@ name: Deploy Blockillion to GitHub Pages
 
 on:
   push:
-    branches: [main, master, 'claude/trusting-rubin-aay4d5']
+    branches: [main]
   workflow_dispatch:
 
 permissions:

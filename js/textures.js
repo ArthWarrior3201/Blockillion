@@ -168,6 +168,48 @@ const builders = {
   bedrock: (d) => { noiseFill(null, '#555555', 0.7, 50, d); return d; },
   cloud: (d) => noiseFill(null, '#ffffff', 0.02, 51, d),
   ice: (d) => { noiseFill(null, '#9cc4f7', 0.15, 52, d); speckles(d, ['#c8e0ff'], 8, 53, 2); return d; },
+  // ---- newer biomes: Pale Garden, Dappled Forest, Ice Caves, Sulfur Caves ----
+  pale_moss: (d) => { noiseFill(null, '#8d9688', 0.28, 70, d); speckles(d, ['#a7b0a2', '#6f776b'], 16, 71, 1); return d; },
+  pale_moss_side: (d) => {
+    noiseFill(null, '#7d746c', 0.3, 72, d);
+    const r = rng(73);
+    for (let x = 0; x < S; x++) { const depth = 3 + Math.floor(r() * 4); for (let y = 0; y < depth; y++) px(d, x, y, shade([141, 150, 136], 0.85 + r() * 0.3)); }
+    return d;
+  },
+  pale_log: (d) => {
+    noiseFill(null, '#d8d2cc', 0.12, 74, d);
+    const r = rng(75);
+    for (let x = 0; x < S; x++) if (x % 5 === 1 || r() < 0.1) for (let y = 0; y < S; y++) if (r() > 0.35) px(d, x, y, [176, 168, 160]);
+    return d;
+  },
+  pale_leaves: (d) => { noiseFill(null, '#c3c8c2', 0.35, 76, d); speckles(d, ['#9ea59b', '#e3e7e1'], 16, 77, 2); return d; },
+  eyeblossom: (d) => { noiseFill(null, '#c3c8c2', 0.35, 78, d); speckles(d, ['#ff9a3c', '#ffcf6a'], 6, 79, 2); return d; },
+  autumn_grass: (d) => { noiseFill(null, '#8aa23e', 0.32, 80, d); speckles(d, ['#a7a33a', '#6f8a2e', '#c08a30'], 16, 81, 1); return d; },
+  autumn_grass_side: (d) => {
+    builders.dirt(d);
+    const r = rng(82);
+    for (let x = 0; x < S; x++) { const depth = 3 + Math.floor(r() * 3); for (let y = 0; y < depth; y++) px(d, x, y, shade([138, 162, 62], 0.85 + r() * 0.3)); }
+    return d;
+  },
+  poplar_log: (d) => {
+    noiseFill(null, '#e6e0d2', 0.1, 83, d);
+    const r = rng(84);
+    for (let k = 0; k < 9; k++) { const x = Math.floor(r() * 14), y = Math.floor(r() * 15); px(d, x, y, [60, 55, 50]); px(d, x + 1, y, [60, 55, 50]); }
+    return d;
+  },
+  poplar_red: (d) => { noiseFill(null, '#c8402a', 0.4, 85, d); speckles(d, ['#e2603a', '#8f2418'], 16, 86, 2); return d; },
+  poplar_orange: (d) => { noiseFill(null, '#e0812a', 0.4, 87, d); speckles(d, ['#f2a23a', '#a85a18'], 16, 88, 2); return d; },
+  poplar_yellow: (d) => { noiseFill(null, '#e8c23a', 0.35, 89, d); speckles(d, ['#f6dc5a', '#b08a1a'], 16, 90, 2); return d; },
+  packed_ice: (d) => {
+    noiseFill(null, '#7fa8e8', 0.18, 91, d);
+    const r = rng(92);
+    for (let k = 0; k < 5; k++) { let x = Math.floor(r() * S), y = Math.floor(r() * S); for (let i = 0; i < 6; i++) { px(d, x, y, [200, 225, 255]); x = (x + 1) % S; if (r() < 0.5) y = (y + 1) % S; } }
+    return d;
+  },
+  blue_ice: (d) => { noiseFill(null, '#5a8fe8', 0.2, 93, d); speckles(d, ['#8cb6ff', '#3a6ad0'], 10, 94, 2); return d; },
+  sulfur: (d) => { noiseFill(null, '#d9c23a', 0.3, 95, d); speckles(d, ['#f0dc5a', '#a8921e', '#c7b02e'], 16, 96, 2); return d; },
+  cinnabar: (d) => { noiseFill(null, '#8e2a2a', 0.35, 97, d); speckles(d, ['#c8423a', '#5a1414', '#e0644a'], 14, 98, 2); return d; },
+  moss: (d) => { noiseFill(null, '#5a7d2a', 0.35, 99, d); speckles(d, ['#6f9a33', '#43601e'], 16, 100, 1); return d; },
 };
 
 // Ore textures: stone + colored chunks.

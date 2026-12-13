@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Blockillion — One in a Blockillion</title>
+  <title>Blockillion</title>
   <meta name="description" content="Blockillion: a 3D blocky trivia game with infinite digs. Name the rarest answers you can think of. The more obscure, the more points!">
   <meta name="theme-color" content="#1b1b1b">
   <meta property="og:title" content="Blockillion — can you find a One in a Blockillion answer?">
-  <meta property="og:description" content="Blocky trivia where the RAREST correct answer wins. Infinite digs, live rarity, 3 hearts.">
+  <meta property="og:description" content="Blocky trivia where the RAREST correct answer wins. Infinite digs, live rarity, 25 seconds per prompt.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%237d7d7d'/><rect x='3' y='3' width='4' height='4' fill='%234ef2e6'/><rect x='9' y='8' width='4' height='4' fill='%234ef2e6'/><rect x='5' y='11' width='3' height='3' fill='%231ab5ad'/></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -62,11 +62,12 @@
         <button class="mc-btn" id="mapBtn">🗺️ Map</button>
         <button class="mc-btn" id="questBtn">📜 Quests</button>
         <button class="mc-btn" id="shopBtn">🛒 Shop</button>
-        <button class="mc-btn" id="statsBtn">🏆 Stats</button>
+        <button class="mc-btn" id="lbBtn">🏆 Ranks</button>
+        <button class="mc-btn" id="statsBtn">📊 Stats</button>
       </div>
       <div class="world-count" id="worldCount"></div>
     </div>
-    <p class="foot">Fan-made game. Not affiliated with Mojang or Microsoft.</p>
+    <p class="foot"><button class="linkbtn" id="howLink" type="button">How to play</button> · Fan-made game. Not affiliated with Mojang or Microsoft.</p>
   </section>
 
   <!-- MAP -->
@@ -82,7 +83,7 @@
   <!-- GAME -->
   <section id="game" class="screen">
     <div class="hud">
-      <div class="hearts" id="hearts"></div>
+      <div class="clock" id="clock" title="Time left"><svg viewBox="0 0 36 36"><circle class="ring-bg" cx="18" cy="18" r="15.5"/><circle class="ring" cx="18" cy="18" r="15.5" pathLength="100"/></svg><b id="clockNum">25</b></div>
       <div class="slots" id="slots"></div>
       <div class="scorebox"><small>SCORE</small><b id="score">0</b></div>
     </div>
@@ -183,12 +184,14 @@
         <p>Each prompt asks you to name something from the blocky world, like <b>"Name a HOSTILE mob"</b>.</p>
         <p>Any correct answer counts, but <b>rare answers score far more</b>. Everyone says Zombie. Almost nobody says Bogged.</p>
         <div class="tier-table" id="tierTable"></div>
-        <p>❤️ A wrong answer costs a heart. Lose all 3 and the dig ends.</p>
+        <p>⏱️ You get <b>25 seconds</b> per prompt. Wrong guesses cost nothing, so keep trying until the clock runs out. Faster answers earn bonus XP.</p>
+        <p>🧠 Answers are checked against <b>everything in Minecraft</b> (every mob, block, item, biome, enchantment and effect, up to the latest drops). If you name something real that doesn't fit, you'll be told what it is.</p>
         <p>🔥 Chain <b>Rare-or-better</b> answers to build a <b>combo</b> for bonus XP.</p>
         <p>⭐ Finish a dig to unlock the next one. Score 300+ for ⭐⭐ and 450+ for ⭐⭐⭐. Dig every day to keep your 🔥 streak.</p>
-        <p>♾️ <b>Endless Mine</b>: beat the clock, earn speed bonuses, and survive as long as you can. Every 5 correct answers restores a heart.</p>
+        <p>♾️ <b>Endless Mine</b>: prompts keep coming and get harder. Answer each one in time. The first time the clock runs out, the run is over.</p>
         <p>🗺️ <b>Digs</b> never end: start at Dig 1 and go deeper forever, through grass, stone, deepslate, the Nether and beyond. Every 10th dig is a ⚡ <b>Boss Dig</b> with double rewards.</p>
-        <p>🎒 <b>Items</b> in your hotbar: the 🔭 <b>Spyglass</b> gives a hint toward a rare answer, the 🗿 <b>Totem of Undying</b> saves you once when you lose your last heart, and the ⏰ <b>Clock</b> adds 10 seconds in Endless.</p>
+        <p>🎒 <b>Items</b> in your hotbar: the 🔭 <b>Spyglass</b> gives a hint toward a rare answer, and the ⏰ <b>Clock</b> adds 10 seconds to the timer.</p>
+        <p>🪪 <b>Profile</b>: tap your name to log in with Google or Discord. That unlocks a unique username, cloud saves on every device and the 🏆 leaderboard. It's optional.</p>
         <p>📜 <b>Daily Quests</b>: three new goals every day, with emerald rewards.</p>
         <p>📡 Rarity comes from what players actually type. Once a prompt has enough answers, you'll see a <b>LIVE</b> badge and real player counts.</p>
         <button class="mc-btn primary wide" data-close>LET'S DIG!</button>
@@ -219,8 +222,57 @@
     <div class="lu-reward" id="luReward">+20 emeralds</div>
   </div>
 
+  <div class="modal" id="profileModal">
+    <div class="panel modal-panel">
+      <div class="modal-head"><h2>Profile</h2><button class="x" data-close>✕</button></div>
+      <div class="modal-body">
+        <div class="prof-card">
+          <canvas id="profHead" width="8" height="8"></canvas>
+          <div class="prof-info"><b id="profName">Miner</b><small id="profLevel"></small><span class="prof-badge" id="profBadge">Guest</span></div>
+        </div>
+        <div id="profGuest">
+          <p class="sub">You're playing as a guest with a random name. Log in to <b>claim a username</b>, <b>sync your progress</b> across devices and get on the <b>leaderboard</b>.</p>
+          <div class="login-btns">
+            <button class="login-btn google" id="googleBtn" type="button"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Continue with Google</button>
+            <button class="login-btn discord" id="discordBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M20.32 4.37A19.8 19.8 0 0 0 15.4 2.84a13.7 13.7 0 0 0-.63 1.29 18.3 18.3 0 0 0-5.5 0 12.6 12.6 0 0 0-.64-1.29 19.7 19.7 0 0 0-4.92 1.53C.6 9.05-.24 13.6.18 18.1a19.9 19.9 0 0 0 6.03 3.05c.49-.66.92-1.36 1.3-2.1a12.9 12.9 0 0 1-2.04-.98l.5-.39a14.2 14.2 0 0 0 12.1 0l.5.39c-.65.39-1.33.71-2.05.98.38.74.81 1.44 1.3 2.1a19.8 19.8 0 0 0 6.04-3.05c.5-5.2-.84-9.72-3.54-13.73zM8.02 15.33c-1.18 0-2.16-1.09-2.16-2.42s.95-2.42 2.16-2.42c1.21 0 2.18 1.1 2.16 2.42 0 1.33-.95 2.42-2.16 2.42zm7.97 0c-1.18 0-2.16-1.09-2.16-2.42s.95-2.42 2.16-2.42c1.21 0 2.18 1.1 2.16 2.42 0 1.33-.94 2.42-2.16 2.42z"/></svg>Continue with Discord</button>
+          </div>
+          <p class="fine" id="loginNote"></p>
+          <p class="fine">Your random name can't be changed until you log in. Logging in is optional.</p>
+        </div>
+        <div id="profUser">
+          <form id="unameForm" autocomplete="off">
+            <label for="unameInput" id="unameTitle">Your username</label>
+            <div class="uname-row"><input id="unameInput" maxlength="16" spellcheck="false" autocapitalize="off"><button class="mc-btn primary" id="unameSave" type="submit">Claim</button></div>
+            <div class="uname-msg" id="unameMsg"></div>
+          </form>
+          <p class="fine">3-16 letters, numbers or _. Usernames are unique, so nobody else can use yours. You can change it once every 50 days. When you change it, your old name becomes free for anyone.</p>
+          <div class="prof-sync" id="profSync">☁️ Progress saved to your account</div>
+        </div>
+        <div class="prof-actions">
+          <button class="mc-btn" id="profLbBtn" type="button">🏆 Leaderboard</button>
+          <button class="mc-btn" id="profStatsBtn" type="button">📊 Stats</button>
+          <button class="mc-btn" id="logoutBtn" type="button">Log out</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="lbModal">
+    <div class="panel modal-panel">
+      <div class="modal-head"><h2>🏆 Leaderboard</h2><button class="x" data-close>✕</button></div>
+      <div class="modal-body">
+        <div class="lb-tabs" id="lbTabs">
+          <button data-col="level" class="on">Level</button><button data-col="deepest_dig">Deepest</button><button data-col="stars">Stars</button><button data-col="endless_best">Endless</button>
+        </div>
+        <div class="lb-list" id="lbList"></div>
+        <div class="lb-me" id="lbMe"></div>
+      </div>
+    </div>
+  </div>
+
   <div id="toasts"></div>
 
+  <script src="vendor/supabase.js"></script>
   <script type="module" src="js/game.js"></script>
 </body>
 </html>

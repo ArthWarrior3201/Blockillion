@@ -32,24 +32,6 @@ const ICON_ROWS = {
     '..kk............',
     '................',
   ],
-  totem: [
-    '.....kkkkkk.....',
-    '....kyyyyyyk....',
-    '....kyeyyeyk....',
-    '....kyyyyyyk....',
-    '....koyyyyok....',
-    '..kkkkyyyykkkk..',
-    '.kyyyykyykyyyyk.',
-    '.kyokkyyyykkoyk.',
-    '..kk.kyggyk.kk..',
-    '.....kyggyk.....',
-    '.....kyyyyk.....',
-    '....kyyyyyyk....',
-    '....kyokkoyk....',
-    '.....kk..kk.....',
-    '................',
-    '................',
-  ],
   clock: [
     '................',
     '.....kkkkkk.....',
@@ -81,8 +63,7 @@ export function itemIcon(id) {
 
 export const ITEMS = {
   spyglass: { name: 'Spyglass', price: 25, desc: 'Hint: shows the first letter of a rare answer', key: 1 },
-  totem: { name: 'Totem of Undying', price: 60, desc: 'Saves you once when you lose your last heart', key: 2 },
-  clock: { name: 'Clock', price: 20, desc: '+10 seconds in Endless Mine', key: 3 },
+  clock: { name: 'Clock', price: 20, desc: '+10 seconds on the timer', key: 2 },
 };
 
 // A little 8x8 player head from a seed.
