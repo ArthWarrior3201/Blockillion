@@ -8,16 +8,22 @@ let sb = null;
 let pushTimer = null;
 let pendingPush = null;
 
-const scripts = {};
-function loadScript(src) {
-  if (!scripts[src]) {
-    scripts[src] = new Promise((resolve, reject) => {
-      const s = document.createElement('script');
-      s.src = src; s.async = true; s.onload = resolve; s.onerror = () => { delete scripts[src]; reject(new Error('load failed')); };
-      document.head.appendChild(s);
-    });
-  }
-  return Promise.race([scripts[src], new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 6000))]);
+// Google sign-in is a full-page redirect straight to Google and back to this site
+// (OpenID Connect, response_type=id_token), so no popup is needed and Google never
+// sees the Supabase address. The ID token is then handed to Supabase.
+const G_NONCE = 'bk_google_nonce', G_STATE = 'bk_google_state';
+const siteUrl = () => location.origin + location.pathname.replace(/index\.html$/, '');
+const randomString = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24)))).replace(/[+/=]/g, '');
+async function sha256Hex(text) {
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+// Read (and remove) a Google response from the address bar before anything else sees it.
+function takeGoogleResponse() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (!h.get('id_token') && !(h.get('error') && h.get('state'))) return null;
+  history.replaceState(null, '', location.pathname + location.search);
+  return { token: h.get('id_token'), state: h.get('state'), error: h.get('error') };
 }
 
 export const cloud = {
@@ -32,6 +38,7 @@ export const cloud = {
 
   async init() {
     if (!window.supabase || !SUPABASE.url || !SUPABASE.key) return;
+    const google = takeGoogleResponse();
     try {
       sb = window.supabase.createClient(SUPABASE.url, SUPABASE.key, {
         auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
@@ -41,6 +48,7 @@ export const cloud = {
         // Defer: running Supabase calls inside this callback can deadlock the auth lock.
         setTimeout(() => this.setSession(session, event), 0);
       });
+      if (google) await this.finishGoogle(google);
       const { data } = await sb.auth.getSession();
       await this.setSession(data.session, 'INITIAL');
       // Tidy the address bar after an OAuth redirect.
@@ -72,36 +80,26 @@ export const cloud = {
     if (error) throw error;
   },
 
-  // Google's own button (Google Identity Services). Returns false if it can't load,
-  // in which case the caller keeps the redirect button as a fallback.
-  async renderGoogleButton(el) {
-    if (!sb || !SUPABASE.googleClientId) return false;
-    try {
-      await loadScript('https://accounts.google.com/gsi/client');
-      if (!window.google || !google.accounts || !google.accounts.id) return false;
-      if (!this.gsiReady) {
-        // Supabase checks that Google signed a hash of this one-time nonce.
-        const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24))));
-        const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(nonce));
-        const hashed = [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
-        google.accounts.id.initialize({
-          client_id: SUPABASE.googleClientId,
-          nonce: hashed,
-          use_fedcm_for_button: true,
-          callback: async (res) => {
-            const { error } = await sb.auth.signInWithIdToken({ provider: 'google', token: res.credential, nonce });
-            if (error) { this.lastError = error.message; this.emit(); }
-          },
-        });
-        this.gsiReady = true;
-      }
-      el.innerHTML = '';
-      google.accounts.id.renderButton(el, { theme: 'outline', size: 'large', text: 'continue_with', shape: 'rectangular', logo_alignment: 'center', width: Math.min(400, Math.max(220, (el.parentElement && el.parentElement.clientWidth) || 320)) });
-      return true;
-    } catch (e) {
-      console.warn('Google button unavailable', e);
-      return false;
-    }
+  async signInGoogle() {
+    if (!sb || !SUPABASE.googleClientId) return this.signIn('google');
+    // Supabase checks that the token carries the SHA-256 of this one-time nonce.
+    const nonce = randomString(), state = randomString();
+    sessionStorage.setItem(G_NONCE, nonce);
+    sessionStorage.setItem(G_STATE, state);
+    const q = new URLSearchParams({
+      client_id: SUPABASE.googleClientId, redirect_uri: siteUrl(), response_type: 'id_token',
+      scope: 'openid email profile', nonce: await sha256Hex(nonce), state, prompt: 'select_account',
+    });
+    location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + q);
+  },
+
+  async finishGoogle({ token, state, error }) {
+    const nonce = sessionStorage.getItem(G_NONCE), expect = sessionStorage.getItem(G_STATE);
+    sessionStorage.removeItem(G_NONCE); sessionStorage.removeItem(G_STATE);
+    if (error) { if (error !== 'access_denied') this.lastError = 'Google said: ' + error; return; }
+    if (!token || !nonce || state !== expect) { this.lastError = 'Google login expired. Please try again.'; return; }
+    const { error: err } = await sb.auth.signInWithIdToken({ provider: 'google', token, nonce });
+    if (err) this.lastError = err.message;
   },
 
   async signOut() {

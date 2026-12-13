@@ -1639,16 +1639,6 @@ cloud.onChange(async () => {
 
 function setSyncState(text) { const el = $('profSync'); if (el) el.textContent = text; }
 
-// Prefer Google's own button; fall back to the redirect button if it can't load.
-let gsiShown = false;
-async function showGoogleButton() {
-  if (gsiShown) return;
-  const ok = await cloud.renderGoogleButton($('gsiBtn'));
-  gsiShown = ok;
-  $('gsiBtn').style.display = ok ? '' : 'none';
-  $('googleBtn').style.display = ok ? 'none' : '';
-}
-
 const PROVIDER_NAME = { google: 'Google', discord: 'Discord' };
 function renderProfile() {
   drawHead($('profHead'), save.pid);
@@ -1665,7 +1655,7 @@ function renderProfile() {
   } else if (cloud.lastError) {
     $('loginNote').textContent = 'Login failed: ' + cloud.lastError;
   } else $('loginNote').textContent = '';
-  if (!signed) { showGoogleButton(); return; }
+  if (!signed) return;
   const p = cloud.profile;
   const inp = $('unameInput');
   const lockUntil = cloud.nextChangeDate();
@@ -1729,7 +1719,7 @@ $('unameForm').addEventListener('submit', async (e) => {
   renderProfile();
   updateTopbar();
 });
-$('googleBtn').onclick = async () => { sfx.click(); try { await cloud.signIn('google'); } catch (e) { $('loginNote').textContent = e.message; } };
+$('googleBtn').onclick = async () => { sfx.click(); try { await cloud.signInGoogle(); } catch (e) { $('loginNote').textContent = e.message; } };
 $('discordBtn').onclick = async () => { sfx.click(); try { await cloud.signIn('discord'); } catch (e) { $('loginNote').textContent = e.message; } };
 $('logoutBtn').onclick = async () => { sfx.click(); if (confirm('Log out? Your progress stays saved in your account.')) { await cloud.signOut(); closeModals(); } };
 $('profStatsBtn').onclick = () => { closeModals(); renderStats(); openModal('statsModal'); };

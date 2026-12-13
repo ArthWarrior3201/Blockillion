@@ -22,7 +22,8 @@ Login, usernames, cloud saves and the leaderboard use [Supabase](https://supabas
 1. In the Supabase dashboard, open **SQL Editor**, paste [`supabase/schema.sql`](supabase/schema.sql) and click **Run**. This creates the tables, the username rules (unique, 50-day lock) and the security policies.
 2. **Authentication → Sign In / Providers**: turn on **Google** and **Discord** and paste each one's client ID and secret.
 3. **Authentication → URL Configuration**: set Site URL and Redirect URLs to `https://arthwarrior3201.github.io/Blockillion/`.
-4. Google Cloud OAuth client: Authorised JavaScript origin `https://arthwarrior3201.github.io`, redirect URI `https://ogcefxcnwffourdtjrab.supabase.co/auth/v1/callback`. Discord: the same redirect URI.
+4. Google Cloud OAuth client: Authorised JavaScript origin `https://arthwarrior3201.github.io`, Authorised redirect URI `https://arthwarrior3201.github.io/Blockillion/` (Google login redirects straight back to the site). In Supabase, add the Google client ID under **Authorized Client IDs**. Discord: redirect URI `https://ogcefxcnwffourdtjrab.supabase.co/auth/v1/callback`.
+5. Privacy policy for Google's branding page: `https://arthwarrior3201.github.io/Blockillion/privacy.html`.
 
 Until step 1 is done, the game still works but shows "being set up" for usernames and the leaderboard.
 
