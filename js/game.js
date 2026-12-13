@@ -1639,6 +1639,16 @@ cloud.onChange(async () => {
 
 function setSyncState(text) { const el = $('profSync'); if (el) el.textContent = text; }
 
+// Prefer Google's own button; fall back to the redirect button if it can't load.
+let gsiShown = false;
+async function showGoogleButton() {
+  if (gsiShown) return;
+  const ok = await cloud.renderGoogleButton($('gsiBtn'));
+  gsiShown = ok;
+  $('gsiBtn').style.display = ok ? '' : 'none';
+  $('googleBtn').style.display = ok ? 'none' : '';
+}
+
 const PROVIDER_NAME = { google: 'Google', discord: 'Discord' };
 function renderProfile() {
   drawHead($('profHead'), save.pid);
@@ -1655,7 +1665,7 @@ function renderProfile() {
   } else if (cloud.lastError) {
     $('loginNote').textContent = 'Login failed: ' + cloud.lastError;
   } else $('loginNote').textContent = '';
-  if (!signed) return;
+  if (!signed) { showGoogleButton(); return; }
   const p = cloud.profile;
   const inp = $('unameInput');
   const lockUntil = cloud.nextChangeDate();

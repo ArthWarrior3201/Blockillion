@@ -23,4 +23,8 @@ export const SUPABASE = {
   url: 'https://ogcefxcnwffourdtjrab.supabase.co',
   key: 'sb_publishable_N1Csr9YnS_Ex8PJW3sd9TQ_H0tpWlUZ',
   usernameDays: 50,
+  // Google sign-in runs on this site (Google Identity Services), so Google's popup names
+  // Blockillion instead of the Supabase address. Also add this ID in Supabase:
+  // Authentication -> Providers -> Google -> Authorized Client IDs.
+  googleClientId: '537156927224-3d0gt5lppols1iqjdiavhcb0ile52d3p.apps.googleusercontent.com',
 };

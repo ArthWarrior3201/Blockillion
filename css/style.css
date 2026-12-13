@@ -611,3 +611,5 @@ h3 { font-size: 14px; font-weight: 900; letter-spacing: 0.5px; margin: 18px 0 8p
 /* The 3D tilt can push part of the card behind the stage plane: never let the stage eat clicks. */
 .stage { pointer-events: none; }
 .stage .card, .stage .reveal.on { pointer-events: auto; }
+.gsi-btn { display: flex; justify-content: center; min-height: 44px; }
+.gsi-btn:empty { display: none; }

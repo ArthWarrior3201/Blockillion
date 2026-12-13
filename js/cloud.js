@@ -8,6 +8,18 @@ let sb = null;
 let pushTimer = null;
 let pendingPush = null;
 
+const scripts = {};
+function loadScript(src) {
+  if (!scripts[src]) {
+    scripts[src] = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = src; s.async = true; s.onload = resolve; s.onerror = () => { delete scripts[src]; reject(new Error('load failed')); };
+      document.head.appendChild(s);
+    });
+  }
+  return Promise.race([scripts[src], new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 6000))]);
+}
+
 export const cloud = {
   available: false, // client library loaded and configured
   user: null, // signed-in auth user
@@ -58,6 +70,38 @@ export const cloud = {
     const redirectTo = location.origin + location.pathname;
     const { error } = await sb.auth.signInWithOAuth({ provider, options: { redirectTo } });
     if (error) throw error;
+  },
+
+  // Google's own button (Google Identity Services). Returns false if it can't load,
+  // in which case the caller keeps the redirect button as a fallback.
+  async renderGoogleButton(el) {
+    if (!sb || !SUPABASE.googleClientId) return false;
+    try {
+      await loadScript('https://accounts.google.com/gsi/client');
+      if (!window.google || !google.accounts || !google.accounts.id) return false;
+      if (!this.gsiReady) {
+        // Supabase checks that Google signed a hash of this one-time nonce.
+        const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24))));
+        const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(nonce));
+        const hashed = [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
+        google.accounts.id.initialize({
+          client_id: SUPABASE.googleClientId,
+          nonce: hashed,
+          use_fedcm_for_button: true,
+          callback: async (res) => {
+            const { error } = await sb.auth.signInWithIdToken({ provider: 'google', token: res.credential, nonce });
+            if (error) { this.lastError = error.message; this.emit(); }
+          },
+        });
+        this.gsiReady = true;
+      }
+      el.innerHTML = '';
+      google.accounts.id.renderButton(el, { theme: 'outline', size: 'large', text: 'continue_with', shape: 'rectangular', logo_alignment: 'center', width: Math.min(400, Math.max(220, (el.parentElement && el.parentElement.clientWidth) || 320)) });
+      return true;
+    } catch (e) {
+      console.warn('Google button unavailable', e);
+      return false;
+    }
   },
 
   async signOut() {
