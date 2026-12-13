@@ -7,8 +7,11 @@ Name a hostile mob. Everyone says *Zombie* (10 points). Almost nobody says *Bogg
 ## Features
 
 - 🗺️ **Infinite Digs**: every player starts at **Dig 1** and digs deeper forever, through Grassland, Stone Caves, Deepslate, the Nether, the End and the Void. Earn up to ⭐⭐⭐ per dig, replay any dig to improve, and every 10th dig is a ⚡ **Boss Dig** with double rewards.
-- 📡 **Live rarity that switches on by itself**: every correct answer is counted on a shared counter. Each prompt starts with **estimated** rarity ("~3% of players would say this"). Once it has collected enough real answers (100 by default), it automatically switches to **LIVE** rarity ("📡 3% of players said this"), and all the wording follows.
-- 🥇 **First-ever answers**: be the first player ever to say something and get a bonus. There's also "You beat 73% of players on this dig" and a worldwide answer counter.
+- 📡 **Live rarity that switches on by itself**: every correct answer is counted on a shared counter. Once a prompt has collected enough real answers (100 by default), it automatically switches to **LIVE** rarity ("📡 40 of 501 players said this"), a LIVE badge appears, and all the wording follows.
+- 💎 **Percentile ore tiers**: an answer's tier depends on how many of the other answers were *more popular* than yours: Coal 10 · Iron 15 · Gold 30 · Diamond 60 · Emerald 85 · **Netherite 100**.
+- 🎒 **Items and hotbar**: Spyglass (hint for a rare answer), Clock (+10 s in Endless) and Totem of Undying (saves your last heart).
+- 📜 **Daily quests**: 3 new quests every day, with emerald rewards and a Totem bonus for finishing all three.
+- 🎨 **Modern UI**: charcoal panels, chunky green buttons, a player head and name, plus a bottom HUD with an XP bar and hotbar.
 - 🌍 **Real 3D voxel world** (three.js) behind the game. It reacts to every reveal with flashes, screen shake and speed-ups. Each world has its own ambient particles (fireflies, petals, snow, embers, end dust).
 - ⛏️ **Mining reveal**: crack the block open to see which ore your answer is: Coal → Iron → Gold → Diamond → Emerald → **Netherite** (One in a Blockillion).
 - ♾️ **Endless Mine**: a timer that keeps getting shorter, speed bonuses, combo multipliers, and a heart back every 5 answers.

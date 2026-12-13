@@ -316,19 +316,22 @@ export const CATEGORIES = [
   { id: 'rare', prompt: 'Name a RARE drop from a boss or special mob', ico: '🏆', d: 3, list: BOSS_DROPS },
 ];
 
-// Rarity tiers: named after ores, from most common to rarest.
+// Rarity tiers, named after ores. Like Krillion's published rules, a tier depends on
+// how many answers to the prompt were MORE popular than yours ("more" = 0..1).
+// One in a Blockillion needs at least 98% of all answers to be more popular.
 export const TIERS = [
-  { id: 'coal', name: 'Common', ore: 'Coal', max: Infinity, min: 0.15, pts: 10, color: '#c8c8c8', emoji: '⬛', em: 1 },
-  { id: 'iron', name: 'Uncommon', ore: 'Iron', min: 0.07, pts: 25, color: '#e8c9a8', emoji: '🟫', em: 2 },
-  { id: 'gold', name: 'Rare', ore: 'Gold', min: 0.03, pts: 40, color: '#ffd83d', emoji: '🟨', em: 3 },
-  { id: 'diamond', name: 'Epic', ore: 'Diamond', min: 0.015, pts: 60, color: '#4ef2e6', emoji: '🟦', em: 5 },
-  { id: 'emerald', name: 'Legendary', ore: 'Emerald', min: 0.006, pts: 80, color: '#3dff6e', emoji: '🟩', em: 8 },
-  { id: 'netherite', name: 'ONE IN A BLOCKILLION', ore: 'Netherite', min: 0, pts: 100, color: '#ff5cf0', emoji: '🟪', em: 15 },
+  { id: 'coal', name: 'Common', ore: 'Coal', min: 0, pts: 10, color: '#c8c8c8', emoji: '⬛', em: 1, flavor: 'The answer everyone thinks of' },
+  { id: 'iron', name: 'Uncommon', ore: 'Iron', min: 0.45, pts: 15, color: '#e8c9a8', emoji: '🟫', em: 2, flavor: 'A whole server picked this one too' },
+  { id: 'gold', name: 'Rare', ore: 'Gold', min: 0.7, pts: 30, color: '#ffd83d', emoji: '🟨', em: 3, flavor: 'Respectable and specific' },
+  { id: 'diamond', name: 'Epic', ore: 'Diamond', min: 0.85, pts: 60, color: '#4ef2e6', emoji: '🟦', em: 5, flavor: 'Genuinely uncommon. Good one!' },
+  { id: 'emerald', name: 'Legendary', ore: 'Emerald', min: 0.93, pts: 85, color: '#3dff6e', emoji: '🟩', em: 8, flavor: 'A deep cut few players reach' },
+  { id: 'netherite', name: 'ONE IN A BLOCKILLION', ore: 'Netherite', min: 0.98, pts: 100, color: '#ff5cf0', emoji: '🟪', em: 15, flavor: 'Correct, and almost nobody else said it' },
 ];
 
-export function tierFor(share) {
-  for (const t of TIERS) if (share >= t.min) return t;
-  return TIERS[TIERS.length - 1];
+export function tierFor(more) {
+  let out = TIERS[0];
+  for (const t of TIERS) if (more >= t.min - 1e-9) out = t;
+  return out;
 }
 
 // Splash lines for the title screen.

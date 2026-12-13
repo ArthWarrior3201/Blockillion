@@ -11,7 +11,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%237d7d7d'/><rect x='3' y='3' width='4' height='4' fill='%234ef2e6'/><rect x='9' y='8' width='4' height='4' fill='%234ef2e6'/><rect x='5' y='11' width='3' height='3' fill='%231ab5ad'/></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@600;700;800;900&family=Pixelify+Sans:wght@700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -21,22 +21,32 @@
 
   <!-- Top bar -->
   <header id="topbar">
-    <button class="lvl" id="lvlBtn" title="Your level">
-      <span class="lvl-num" id="lvlNum">1</span>
-      <span class="xpbar"><span class="xpfill" id="xpFill"></span></span>
+    <button class="profile" id="lvlBtn" title="Your profile and stats">
+      <canvas id="headCv" width="8" height="8"></canvas>
+      <div><b id="playerName">Miner</b><small>Level <span id="lvlNum">1</span></small></div>
     </button>
     <div class="pills">
-      <div class="pill" id="streakPill" title="Daily streak"><span class="flame">🔥</span><b id="streakNum">0</b></div>
-      <div class="pill" id="emeraldPill" title="Emeralds"><span class="gem"></span><b id="emeraldNum">0</b></div>
+      <div class="pill" id="streakPill" title="Day streak"><span class="flame">🔥</span><b id="streakNum">0</b></div>
+      <button class="pill" id="emeraldPill" title="Emeralds: open the shop"><span class="gem"></span><b id="emeraldNum">0</b></button>
+      <button class="pill iconbtn" id="questPill" title="Daily quests">📜<span class="dot" id="questDot">!</span></button>
+      <button class="pill iconbtn" id="howBtn" title="How to play">?</button>
       <button class="pill iconbtn" id="muteBtn" title="Sound">🔊</button>
     </div>
   </header>
+
+  <!-- Bottom HUD: XP + hotbar -->
+  <div id="bottomHud">
+    <div class="xp-level" id="xpLevel">1</div>
+    <div class="xpbar" title="Experience"><span class="xpfill" id="xpFill"></span></div>
+    <div class="hotbar" id="hotbar"></div>
+  </div>
 
   <!-- MENU -->
   <section id="menu" class="screen active">
     <div class="logo-wrap" id="logoWrap">
       <div class="logo-cube" id="logoCube"></div>
       <h1 class="logo" id="logo" aria-label="Blockillion"></h1>
+      <div class="edition">TRIVIA EDITION</div>
       <div class="splash" id="splash">One in a Blockillion!</div>
     </div>
     <div class="menu-buttons">
@@ -50,9 +60,9 @@
       </button>
       <div class="row">
         <button class="mc-btn" id="mapBtn">🗺️ Map</button>
+        <button class="mc-btn" id="questBtn">📜 Quests</button>
         <button class="mc-btn" id="shopBtn">🛒 Shop</button>
         <button class="mc-btn" id="statsBtn">🏆 Stats</button>
-        <button class="mc-btn" id="howBtn">❓</button>
       </div>
       <div class="world-count" id="worldCount"></div>
     </div>
@@ -81,7 +91,8 @@
     <div class="stage" id="stage">
       <div class="card" id="card">
         <div class="card-face">
-          <div class="card-top"><span class="qnum" id="qnum">PROMPT 1 / 7</span><span class="chip" id="liveChip">📊 ESTIMATED</span></div>
+          <div class="card-top"><span class="qnum" id="qnum">PROMPT 1 / 7</span><span class="chip" id="liveChip"></span></div>
+          <div class="card-body">
           <div class="frame"><div class="qico" id="qico">💀</div></div>
           <div class="prompt" id="prompt">Name a HOSTILE mob</div>
           <div class="timer" id="timer"><div class="timer-fill" id="timerFill"></div></div>
@@ -91,6 +102,7 @@
           </form>
           <div class="feedback" id="feedback"></div>
           <div class="card-links"><button class="linkbtn" id="skipBtn" type="button">Skip (0 points)</button><button class="linkbtn" id="quitBtn" type="button">Quit to menu</button></div>
+          </div>
         </div>
       </div>
 
@@ -100,7 +112,7 @@
         <div class="tier-name" id="tierName">EPIC</div>
         <div class="ans-name" id="ansName">Zoglin</div>
         <div class="pct" id="pct">Only 1.2% of players said this</div>
-        <div class="first-ever" id="firstEver"></div>
+        <div class="rare-note" id="rareNote"></div>
         <div class="pts" id="pts">+60</div>
         <div class="insight" id="insight"></div>
         <button class="mc-btn primary" id="nextBtn">NEXT ▶</button>
@@ -110,7 +122,7 @@
 
   <!-- RESULTS -->
   <section id="results" class="screen">
-    <div class="panel results-panel">
+    <div class="panel results-panel"><div class="inner">
       <div class="res-title" id="resTitle">DIG #1 COMPLETE</div>
       <div class="res-score"><span id="resScore">0</span><small id="resMax">/700</small></div>
       <div class="res-rank" id="resRank">Stone Miner</div>
@@ -134,33 +146,40 @@
       </div>
       <div class="next-daily" id="nextDaily"></div>
       <div class="tip" id="tip"></div>
-    </div>
+    </div></div>
   </section>
 
   <!-- MODALS -->
   <div class="modal" id="shopModal">
     <div class="panel modal-panel">
-      <div class="modal-head"><h2>World Shop</h2><button class="x" data-close>✕</button></div>
-      <p class="sub">Spend emeralds to unlock new 3D worlds. You earn emeralds from every answer, chests and level ups.</p>
+      <div class="modal-head"><h2>🛒 Shop</h2><button class="x" data-close>✕</button></div>
+      <div class="modal-body">
+      <p class="sub">Earn emeralds from answers, chests, quests and level ups.</p>
+      <h3>Items</h3>
+      <div class="shop-grid" id="itemGrid"></div>
+      <h3>Worlds</h3>
       <div class="shop-grid" id="shopGrid"></div>
+      </div>
     </div>
   </div>
 
   <div class="modal" id="statsModal">
     <div class="panel modal-panel">
       <div class="modal-head"><h2>Stats &amp; Achievements</h2><button class="x" data-close>✕</button></div>
+      <div class="modal-body">
       <div class="stats-grid" id="statsGrid"></div>
       <h3>Ore Collection</h3>
       <div class="ore-collection" id="oreCollection"></div>
       <h3>Achievements <span id="achCount"></span></h3>
       <div class="ach-grid" id="achGrid"></div>
+      </div>
     </div>
   </div>
 
   <div class="modal" id="howModal">
     <div class="panel modal-panel">
       <div class="modal-head"><h2>How to Play</h2><button class="x" data-close>✕</button></div>
-      <div class="how">
+      <div class="modal-body how">
         <p>Each prompt asks you to name something from the blocky world, like <b>"Name a HOSTILE mob"</b>.</p>
         <p>Any correct answer counts, but <b>rare answers score far more</b>. Everyone says Zombie. Almost nobody says Bogged.</p>
         <div class="tier-table" id="tierTable"></div>
@@ -169,9 +188,11 @@
         <p>⭐ Finish a dig to unlock the next one. Score 300+ for ⭐⭐ and 450+ for ⭐⭐⭐. Dig every day to keep your 🔥 streak.</p>
         <p>♾️ <b>Endless Mine</b>: beat the clock, earn speed bonuses, and survive as long as you can. Every 5 correct answers restores a heart.</p>
         <p>🗺️ <b>Digs</b> never end: start at Dig 1 and go deeper forever, through grass, stone, deepslate, the Nether and beyond. Every 10th dig is a ⚡ <b>Boss Dig</b> with double rewards.</p>
-        <p>📊 <b>Rarity goes live.</b> It starts as an estimate. Once enough players have answered a prompt, it switches to 📡 <b>LIVE</b> rarity based on what real players actually said.</p>
+        <p>🎒 <b>Items</b> in your hotbar: the 🔭 <b>Spyglass</b> gives a hint toward a rare answer, the 🗿 <b>Totem of Undying</b> saves you once when you lose your last heart, and the ⏰ <b>Clock</b> adds 10 seconds in Endless.</p>
+        <p>📜 <b>Daily Quests</b>: three new goals every day, with emerald rewards.</p>
+        <p>📡 Rarity comes from what players actually type. Once a prompt has enough answers, you'll see a <b>LIVE</b> badge and real player counts.</p>
+        <button class="mc-btn primary wide" data-close>LET'S DIG!</button>
       </div>
-      <button class="mc-btn primary" data-close>LET'S DIG!</button>
     </div>
   </div>
 
@@ -181,6 +202,16 @@
     <div class="di-layer" id="diLayer">Grassland</div>
   </div>
   <div class="danger" id="danger"></div>
+
+  <div class="modal" id="questModal">
+    <div class="panel modal-panel">
+      <div class="modal-head"><h2>📜 Daily Quests</h2><button class="x" data-close>✕</button></div>
+      <div class="modal-body">
+        <div id="questList"></div>
+        <div class="quest-foot" id="questFoot"></div>
+      </div>
+    </div>
+  </div>
 
   <div class="levelup" id="levelup">
     <div class="lu-text">LEVEL UP!</div>
